@@ -1,31 +1,28 @@
 # iot-energy-meter
 
-Home electricity use is invisible until the bill arrives; this meter shows live voltage, current, power and kWh so you can see what is actually consuming power.
+This is a home energy meter project using an ESP32 and a PZEM-004T module. The idea is to see live voltage, current and power use at home instead of waiting for the monthly bill.
 
-## What it does
-
-An IoT energy meter built around an ESP32 and a PZEM-004T AC measurement module. It reads live voltage (V), current (A), active power (W), energy (kWh), frequency and power factor, shows them on a small OLED, and serves a simple web dashboard on your local Wi-Fi network.
-
-## Hardware
+## What I used
 
 - ESP32 development board
-- PZEM-004T AC voltage/current/power/energy measurement module (with current transformer)
+- PZEM-004T AC measurement module with current transformer
 - SSD1306 OLED display (I2C, 128x64)
-- 5 V power supply for the ESP32
-- Jumper wires, enclosure
+- 5 V supply for the ESP32
 
 ## How it works
 
-1. The PZEM-004T measures the AC line and reports voltage, current, power, energy, frequency and power factor over a UART (Modbus) link.
-2. The ESP32 polls the module every couple of seconds (`main.ino`).
-3. The latest readings are shown on the OLED and served as a simple auto-refreshing web page, so any phone or laptop on the same network can open the dashboard.
+The PZEM-004T measures the AC line and gives voltage, current, power, energy, frequency and power factor. The ESP32 reads these values every couple of seconds (`main.ino`), shows them on the OLED, and also serves a simple web page on the local network that refreshes by itself.
 
-## Wiring note
+On the low-voltage side, the PZEM TX/RX connect to the ESP32 UART pins (GPIO16/GPIO17 in the sketch), and the OLED connects over I2C.
 
-> ⚠️ **Mains safety warning — illustration only.** The PZEM-004T connects to mains voltage, which can kill. This project is a learning scaffold, not a certified meter. Never wire mains circuits unless you are trained and supervised, keep mains and low-voltage sides isolated, use a proper enclosure and fuse, and never touch the circuit while it is energized. When in doubt, do not connect it to mains at all.
+## Safety
 
-Illustrative connections (low-voltage side): PZEM TX/RX to ESP32 UART pins (GPIO16/GPIO17 in the sketch), OLED SDA/SCL to GPIO21/GPIO22, common ground, 5 V supply. The current transformer clamps around a single load conductor — see the module datasheet, and the safety warning above, before any mains connection.
+The PZEM-004T connects to mains voltage, which can kill. The wiring here is only an illustration. Do not build or wire this unless you know what you are doing, and get it checked by someone experienced.
 
-## Status
+## Current status
 
-v1 firmware scaffold — `main.ino` reads PZEM-004T values and serves a basic web dashboard. Next steps: OLED layout polish, kWh logging to flash/SD, cost estimation per unit tariff, and charts on the dashboard.
+This is a first version. The firmware reads the module and shows a basic dashboard. I still want to add logging of readings, a daily/monthly kWh total with an estimated bill, and a proper enclosure.
+
+## Limitations
+
+I have not calibrated it against a reference meter, so I cannot say how accurate the readings are. It also has no data storage yet, so readings are lost when it restarts.
