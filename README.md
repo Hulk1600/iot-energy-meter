@@ -2,6 +2,8 @@
 
 This is a home energy meter project using an ESP32 and a PZEM-004T module. The idea is to see live voltage, current and power use at home instead of waiting for the monthly bill.
 
+**Live dashboard (demo data): https://hulk1600.github.io/iot-energy-meter/** It is demo data until the real hardware is connected.
+
 ## What I used
 
 - ESP32 development board
