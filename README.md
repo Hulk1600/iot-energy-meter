@@ -50,3 +50,14 @@ This is a first version. The firmware reads the module and shows a basic dashboa
 ## Limitations
 
 I have not calibrated it against a reference meter, so I cannot say how accurate the readings are. It also has no data storage yet, so readings are lost when it restarts.
+
+
+## Simulation
+
+You can run a browser simulation of the display logic here: [IoT Energy Meter - ESP32 OLED Simulation (Mock PZEM Data) on Wokwi](https://wokwi.com/projects/484911476934189057)
+
+![Wokwi simulation circuit: ESP32 with SSD1306 OLED](https://thumbs.wokwi.com/projects/484911476934189057/thumbnail.jpg)
+
+The simulation uses an ESP32 DevKit with an SSD1306 OLED over I2C (SDA = GPIO21, SCL = GPIO22). Every 2 seconds it shows mock voltage (around 220 V), current, power (voltage x current) and accumulated energy in kWh on both the OLED and the serial monitor.
+
+> **Honest note:** Wokwi does not have a PZEM-004T module, so the sensor values in this simulation are mock/simulated data generated in code - they are not real measurements. This only demonstrates the display and calculation logic. On real hardware, the values must come from an actual PZEM-004T module.
