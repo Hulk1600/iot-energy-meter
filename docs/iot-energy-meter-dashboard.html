@@ -1,0 +1,1313 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>IoT Energy Meter Dashboard — ESP32 + PZEM-004T</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2f0; --panel:#ffffff; --panel2:#f4f8f6; --ink:#12211c; --muted:#5b6f67;
+  --line:#d9e4de; --accent:#0b7a5c; --accent-soft:#dff2ea; --amber:#e8930c; --amber-soft:#fdf0d8;
+  --danger:#c2410c; --danger-soft:#fdeadd; --navy:#0d2b26; --navy2:#123a32;
+  --shadow:0 10px 30px rgba(13,43,38,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0a1512; --panel:#12211c; --panel2:#16281f; --ink:#e8f2ec; --muted:#9db5a9;
+    --line:#24392f; --accent:#2fce9f; --accent-soft:#14342a; --amber:#ffb340; --amber-soft:#3a2c10;
+    --danger:#ff9a66; --danger-soft:#3d2113; --navy:#0d2b26; --navy2:#16453a;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri","Manrope",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select{min-height:2.25rem;font:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px 56px}
+a{color:var(--accent)}
+.mono{font-family:"JetBrains Mono",monospace}
+
+/* ---------- hero ---------- */
+.hero{background:linear-gradient(150deg,var(--navy),var(--navy2));color:#eaf6f0;border-radius:0 0 28px 28px;
+  padding:34px 0 30px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background:
+   repeating-linear-gradient(90deg,transparent 0 46px,rgba(120,255,205,.35) 46px 47px),
+   repeating-linear-gradient(0deg,transparent 0 46px,rgba(120,255,205,.22) 46px 47px);}
+.hero .wrap{position:relative;z-index:1;padding-bottom:0}
+.chiprow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(160,255,220,.35);color:#b9f4dc;
+  border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;background:rgba(0,0,0,.18)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:#37e6a8;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.chip .dot{animation:none}html{scroll-behavior:auto}}
+h1{font-family:"Manrope","Hind Siliguri",sans-serif;font-size:clamp(1.9rem,5.4vw,3.1rem);line-height:1.12;margin:0 0 10px;font-weight:800}
+h1 .bolt{color:#ffc44d}
+.hero p.lead{margin:0;max-width:640px;color:#c6e6d8;font-size:1.05rem;line-height:1.65}
+.hero-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:11px 18px;font-weight:700;
+  text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:.95rem}
+.btn-amber{background:#ffc44d;color:#3a2703}
+.btn-ghost{background:transparent;color:#d9f6e9;border-color:rgba(170,255,222,.4)}
+.btn-solid{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn-solid{color:#06231a}}
+.btn-soft{background:var(--accent-soft);color:var(--accent)}
+
+/* ---------- demo login ---------- */
+[hidden]{display:none!important}
+.login-screen{min-height:100svh;display:grid;align-items:stretch;background:var(--bg)}
+@media(min-width:900px){.login-screen{grid-template-columns:1.05fr .95fr}}
+.login-brand{background:linear-gradient(150deg,var(--navy),var(--navy2));color:#eaf6f0;position:relative;overflow:hidden;
+  padding:28px 22px 22px;display:flex;flex-direction:column;justify-content:center}
+.login-brand::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background:
+   repeating-linear-gradient(90deg,transparent 0 46px,rgba(120,255,205,.35) 46px 47px),
+   repeating-linear-gradient(0deg,transparent 0 46px,rgba(120,255,205,.22) 46px 47px);}
+.login-brand>*{position:relative;z-index:1}
+.login-brand .brand-chip{align-self:flex-start}
+.login-brand h2{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.18;margin:14px 0 10px;max-width:520px}
+.login-brand h2 .bolt{color:#ffc44d}
+.login-brand p{margin:0;color:#c6e6d8;line-height:1.65;max-width:520px}
+.login-points{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px;max-width:520px}
+.login-points li{display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.18);
+  border:1px solid rgba(160,255,220,.25);border-radius:14px;padding:11px 14px;line-height:1.5}
+.login-points svg{flex:0 0 20px;margin-top:2px;color:#37e6a8}
+@media(max-width:899px){
+  .login-brand{padding:24px 18px 20px}
+  .login-points{display:none}
+}
+.login-side{display:flex;align-items:center;justify-content:center;padding:26px 16px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.login-card{width:min(430px,100%);background:var(--panel);border:1px solid var(--line);border-radius:24px;
+  box-shadow:var(--shadow);padding:28px 24px}
+.login-card h2{font-size:1.55rem;margin:0 0 4px}
+.login-card .login-sub{color:var(--muted);margin:0 0 18px;line-height:1.6}
+.demo-warn{display:flex;gap:10px;background:var(--amber-soft);border:1px solid var(--amber);border-radius:14px;
+  padding:12px 14px;line-height:1.6;font-size:.94rem;margin-bottom:20px}
+.demo-warn svg{flex:0 0 20px;margin-top:2px;color:var(--amber)}
+.login-field{margin-bottom:14px}
+.login-field label{display:block;font-weight:700;margin-bottom:6px}
+.login-field input{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);
+  color:var(--ink);padding:12px 14px;min-height:3rem}
+.login-field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.login-btn{width:100%;justify-content:center;min-height:3.1rem;font-size:1.02rem;border-radius:12px}
+.login-divider{display:flex;align-items:center;gap:12px;color:var(--muted);margin:18px 0;font-size:.9rem}
+.login-divider::before,.login-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.google-btn{width:100%;justify-content:center;min-height:3.1rem;border-radius:12px;background:#fff;color:#1f2937;
+  border:1.5px solid #d7dde3;font-weight:700}
+.google-btn:hover{background:#f6f8f9}
+.login-fineprint{color:var(--muted);font-size:.86rem;line-height:1.6;margin:16px 0 0;text-align:center}
+
+/* dashboard top bar */
+.dash-topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.home-id{display:flex;align-items:center;gap:11px;min-width:0}
+.home-id .home-ico{width:42px;height:42px;flex:0 0 42px;border-radius:12px;display:grid;place-items:center;
+  background:rgba(55,230,168,.16);border:1px solid rgba(160,255,220,.35);color:#37e6a8}
+.home-id .home-name{font-weight:800;font-size:1.12rem;line-height:1.2}
+.home-id .home-name:focus{outline:none}
+.home-id .home-meta{font-size:.83rem;color:#a9d8c6;line-height:1.3}
+.logout-btn{background:rgba(0,0,0,.18);color:#d9f6e9;border:1px solid rgba(170,255,222,.4);border-radius:12px;
+  padding:10px 16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.logout-btn:hover{background:rgba(0,0,0,.3)}
+
+/* ---------- layout ---------- */
+section{margin-top:30px}
+h2{font-family:"Manrope","Hind Siliguri",sans-serif;font-size:1.45rem;margin:0 0 6px;font-weight:800}
+.sub{color:var(--muted);margin:0 0 16px;line-height:1.6}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+.grid2{display:grid;gap:16px}
+@media(min-width:860px){.grid2{grid-template-columns:1.15fr .85fr}.grid2eq{grid-template-columns:1fr 1fr}}
+
+/* gauge */
+.gauge-card{display:flex;flex-direction:column;align-items:center;text-align:center}
+.gauge{position:relative;width:min(300px,80vw)}
+.gauge svg{width:100%;height:auto;display:block}
+.gauge-center{position:absolute;inset:auto 0 0 0;text-align:center}
+.gauge-center .big{font-family:"JetBrains Mono",monospace;font-size:2.35rem;font-weight:700;line-height:1.05}
+.gauge-center .unit{color:var(--muted);font-weight:600}
+.gauge .tick-label{font-family:"JetBrains Mono",monospace;font-size:11px;fill:var(--muted)}
+.live-note{font-size:.85rem;color:var(--muted);margin-top:6px}
+.live-event{margin-top:10px;background:var(--amber-soft);border:1px solid var(--amber);color:var(--ink);
+  border-radius:999px;padding:7px 16px;font-weight:700;font-size:.92rem;line-height:1.45;max-width:100%}
+.live-event.pop{animation:eventPop .55s ease both}
+@keyframes eventPop{0%{transform:scale(.96);opacity:.4}60%{transform:scale(1.03)}100%{transform:scale(1);opacity:1}}
+.spark{width:100%;height:56px;margin-top:14px}
+.spark polyline{fill:none;stroke:var(--amber);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.spark polygon{fill:var(--amber);opacity:.14}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:560px){.metrics{grid-template-columns:repeat(3,1fr)}}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.metric .k{font-size:.82rem;color:var(--muted);font-weight:600}
+.metric .v{font-family:"JetBrains Mono",monospace;font-size:1.35rem;font-weight:700;margin-top:2px}
+.metric .v small{font-size:.8rem;color:var(--muted)}
+.metric.hot .v{color:var(--amber)}
+
+/* appliances */
+.app-list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.app-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.app{display:flex;gap:14px;align-items:center;min-width:0;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+.app .ico{width:84px;height:84px;flex:0 0 84px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(160deg,#dfe7e2,#c9d4ce);display:grid;place-items:center;
+  box-shadow:inset 0 0 0 1px rgba(18,33,28,.08)}
+.app .ico svg{width:100%;height:100%;display:block;filter:grayscale(.85) saturate(.35);opacity:.55}
+.app.on .ico{background:linear-gradient(160deg,#fff3d6,#ffe3a3 55%,#ffd98a);
+  box-shadow:inset 0 0 0 1px rgba(232,147,12,.35),0 6px 16px rgba(232,147,12,.22)}
+.app.on .ico svg{filter:none;opacity:1}
+@media(max-width:480px){.app .ico{width:68px;height:68px;flex-basis:68px;border-radius:15px}.app{gap:11px}}
+.app .info{flex:1;min-width:0}
+.app .name{font-weight:700;line-height:1.25}
+.app .count{font-weight:700;font-size:.92rem;margin-top:3px;line-height:1.4}
+.app .meta{font-size:.82rem;color:var(--muted);margin-top:1px;line-height:1.45}
+.app.partial .status{background:var(--amber-soft);color:var(--amber)}
+.app.partial .status .sdot{background:var(--amber)}
+.inventory{background:var(--accent-soft);border-radius:16px;padding:14px 16px;margin-bottom:14px;line-height:1.65}
+.inventory span{display:block;color:var(--muted);font-size:.92rem;margin-top:2px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;border-radius:999px;
+  padding:3px 10px;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.status .sdot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.app.on .status{background:var(--accent-soft);color:var(--accent)}
+.app.on .status .sdot{background:var(--accent);animation:pulse 1.6s infinite}
+@media (prefers-reduced-motion:reduce){.app.on .status .sdot{animation:none}}
+.app-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.app-stats .st{background:var(--panel2);border-radius:12px;padding:8px 10px;min-width:0}
+.app-stats .st span{display:block;font-size:.74rem;color:var(--muted);font-weight:600;line-height:1.3}
+.app-stats .st b{font-family:"JetBrains Mono",monospace;font-size:1.02rem;white-space:nowrap}
+.app-stats .st b.dtk{font-family:inherit;font-size:.98rem;line-height:1.4;white-space:normal;display:block}
+#mMonthTk,#histTaka,#sumDay{font-family:inherit;white-space:normal;line-height:1.35}
+.bill-total-hero .amt{font-family:inherit}
+.app-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sensor-note{margin-top:16px;background:var(--amber-soft);border:1px solid var(--amber);border-radius:16px;
+  padding:14px 16px;line-height:1.65;font-size:.95rem}
+.sensor-note b{color:var(--amber)}
+
+/* today vs yesterday */
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+@media(min-width:860px){.compare{grid-template-columns:1fr 1fr 1fr}}
+.cmp{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.cmp.today{border-color:var(--amber);background:var(--amber-soft)}
+.cmp .cap{font-size:.85rem;font-weight:700;color:var(--muted)}
+.cmp.today .cap{color:var(--amber)}
+.cmp .big{font-family:"JetBrains Mono",monospace;font-size:1.9rem;font-weight:700;line-height:1.15;margin-top:2px}
+.cmp .big small{font-size:.9rem;color:var(--muted)}
+.cmp .tk{font-weight:700;color:var(--muted)}
+.cmp.diff{grid-column:1/-1;display:flex;flex-direction:column;justify-content:center}
+@media(min-width:860px){.cmp.diff{grid-column:auto}}
+.cmp.diff .big{font-size:1.45rem}
+.cmp .up{color:var(--danger)}
+.cmp .down{color:var(--accent)}
+.summary-strip{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.pill{background:var(--accent-soft);color:var(--ink);border-radius:14px;padding:10px 14px;font-weight:600;flex:1;min-width:150px}
+.pill b{display:block;font-family:"JetBrains Mono",monospace;font-size:1.2rem}
+.pill span{font-size:.82rem;color:var(--muted)}
+
+/* hourly chart */
+.bars{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:8px}
+.bar{flex:1;background:linear-gradient(180deg,var(--amber),var(--accent));border-radius:4px 4px 2px 2px;min-height:3px;position:relative}
+.bar:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#eaf6f0;font-size:.72rem;padding:4px 8px;border-radius:8px;white-space:nowrap;z-index:2}
+.bar-labels{display:flex;gap:3px;margin-top:6px}
+.bar-labels span{flex:1;text-align:center;font-size:.72rem;color:var(--muted);font-weight:600}
+/* hourly peak: the highest-usage hour stands out and is named in plain Bangla */
+.hour-bars{padding-top:30px}
+.hour-bars .bar.peak{background:linear-gradient(180deg,#f08a4b,var(--danger));box-shadow:0 0 0 2px var(--danger-soft)}
+.hour-bars .bar.peak::before{content:"▲ সবচেয়ে বেশি";position:absolute;top:-27px;left:50%;
+  transform:translateX(-50%);background:var(--danger);color:#fff;font-size:.72rem;font-weight:700;
+  padding:2px 9px;border-radius:999px;white-space:nowrap;z-index:2;line-height:1.5}
+.hour-bars .bar.peak.peak-late::before{transform:translateX(-88%)}
+.hour-bars .bar.peak.peak-early::before{transform:translateX(-12%)}
+.peak-note{background:var(--danger-soft);border:1px solid var(--danger);border-radius:16px;
+  padding:14px 16px;line-height:1.65;margin-bottom:6px}
+.peak-note .peak-main{font-size:1.12rem;font-weight:800}
+.peak-note .peak-sub{color:var(--muted);font-size:.92rem;margin-top:2px}
+.dayparts{display:flex;gap:3px;margin-top:8px}
+.dayparts .dp{position:relative;height:24px;border-radius:6px;background:var(--panel2)}
+.dayparts .dp.alt{background:var(--accent-soft)}
+.dayparts .dp span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:.72rem;font-weight:700;color:var(--muted);white-space:nowrap}
+
+
+/* history */
+.hist-tabs{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;margin-bottom:16px}
+.hist-tab{border:none;background:transparent;color:var(--muted);font-weight:700;border-radius:999px;padding:8px 18px;cursor:pointer}
+.hist-tab[aria-selected="true"]{background:var(--accent);color:var(--panel)}
+.hist-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:8px}
+@media(min-width:860px){.hist-summary{grid-template-columns:repeat(4,1fr)}}
+.hist-summary .pill{min-width:0}
+.hist-bars{height:172px;padding-top:24px}
+.hist-bars .bar{background:var(--accent);opacity:.45;border:none;padding:0;cursor:pointer;min-height:3px}
+.hist-bars .bar.today{background:linear-gradient(180deg,#ffc44d,var(--amber));opacity:1}
+.hist-bars .bar.max{background:linear-gradient(180deg,#f08a4b,var(--danger));opacity:1}
+.hist-bars .bar.max::before{content:"▲";position:absolute;top:-21px;left:50%;transform:translateX(-50%);
+  color:var(--danger);font-size:.68rem;line-height:1}
+.hist-bars .bar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hist-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:.85rem;color:var(--muted)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sw.past{background:var(--accent);opacity:.45}
+.sw.today{background:var(--amber)}
+.sw.max{background:var(--danger)}
+.hist-detail{margin-top:10px;font-weight:600;min-height:1.5em}
+.hist-note{margin:12px 0 0;color:var(--muted);font-size:.9rem;line-height:1.6}
+
+/* bill */
+.bill-auto{display:grid;gap:14px;align-content:start}
+.auto-flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.auto-flow .af{background:var(--panel2);border-radius:14px;padding:10px 14px;flex:1;min-width:120px}
+.auto-flow .af span{display:block;font-size:.8rem;color:var(--muted);font-weight:600}
+.auto-flow .af b{font-family:"JetBrains Mono",monospace;font-size:1.25rem}
+.auto-flow .arrow{color:var(--muted);font-weight:800}
+.bill-auto .hint{font-size:.88rem;color:var(--muted);line-height:1.6;margin:0}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+tr.total td{font-weight:800;font-size:1.12rem;border-bottom:none;color:var(--accent)}
+tr.dim td{color:var(--muted)}
+.bill-total-hero{background:var(--navy);color:#eaf6f0;border-radius:16px;padding:18px;text-align:center;margin-bottom:16px}
+.bill-total-hero .amt{font-family:"JetBrains Mono",monospace;font-size:2.3rem;font-weight:700;color:#ffc44d;line-height:1.1}
+.bill-total-hero .cap{color:#b9d9cc;font-size:.9rem}
+.row-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+
+/* how it works */
+.flow{display:grid;gap:0}
+.step{display:flex;gap:14px;position:relative;padding-bottom:22px}
+.step:last-child{padding-bottom:0}
+.step::before{content:"";position:absolute;left:21px;top:46px;bottom:2px;width:2px;background:var(--line)}
+.step:last-child::before{display:none}
+.step .n{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center;font-weight:800;font-family:"JetBrains Mono",monospace;z-index:1}
+.step h3{margin:4px 0 4px;font-size:1.05rem}
+.step p{margin:0;color:var(--muted);line-height:1.6}
+.formula{background:var(--panel2);border:1px dashed var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.formula .f{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:1.05rem}
+.formula p{margin:4px 0 0;color:var(--muted);font-size:.9rem;line-height:1.55}
+.warn{background:var(--danger-soft);border:1px solid var(--danger);color:var(--ink);border-radius:16px;padding:16px 18px;line-height:1.6}
+.warn b{color:var(--danger)}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--amber-soft);color:var(--amber)}
+footer{margin-top:44px;color:var(--muted);font-size:.9rem;line-height:1.7;border-top:1px solid var(--line);padding-top:18px}
+footer a{font-weight:700;text-decoration:none;padding:6px 0;display:inline-block}
+
+/* ---------- gentle motion (real-app feel, nothing flashy) ---------- */
+@keyframes screenIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.screen-in{animation:screenIn .45s ease both}
+.btn,.logout-btn,.hist-tab{transition:background-color .18s ease,border-color .18s ease,transform .12s ease}
+.btn:active,.logout-btn:active{transform:scale(.98)}
+/* lively appliance pictures: only running appliances move */
+.fan-blades,.drum,.rays{transform-box:view-box}
+@keyframes fanSpin{to{transform:rotate(360deg)}}
+.app.on .fan-blades{animation:fanSpin 1.1s linear infinite;transform-origin:40px 44px}
+@keyframes glowPulse{0%,100%{opacity:.35}50%{opacity:.95}}
+.app.on .glow-halo{animation:glowPulse 2.2s ease-in-out infinite}
+.app.on .rays{animation:glowPulse 2.2s ease-in-out infinite;transform-origin:40px 42px}
+@keyframes shineSlide{0%{transform:translateX(-14px);opacity:0}35%{opacity:.85}70%,100%{transform:translateX(16px);opacity:0}}
+.app.on .shine{animation:shineSlide 3.4s ease-in-out infinite}
+@keyframes hum{0%,100%{transform:translateX(0)}25%{transform:translateX(.6px)}75%{transform:translateX(-.6px)}}
+.app.on[data-app="fridge"] .ico svg{animation:hum .5s linear infinite}
+@keyframes screenGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+.app.on .screen{animation:screenGlow 2.6s ease-in-out infinite}
+@keyframes airFlow{0%{transform:translateY(-3px);opacity:0}35%{opacity:.9}100%{transform:translateY(7px);opacity:0}}
+.app.on .air{animation:airFlow 2s ease-in-out infinite}
+.app.on .air2{animation-delay:.65s}.app.on .air3{animation-delay:1.3s}
+@keyframes dropBob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.app.on .drop{animation:dropBob 1.6s ease-in-out infinite}
+@keyframes drumSpin{to{transform:rotate(360deg)}}
+.app.on .drum{animation:drumSpin 3.2s linear infinite;transform-origin:40px 46px}
+@keyframes steamRise{0%{transform:translateY(4px);opacity:0}40%{opacity:.9}100%{transform:translateY(-6px);opacity:0}}
+.app.on .steam{animation:steamRise 2.4s ease-in-out infinite}
+.app.on .steam2{animation-delay:.8s}.app.on .steam3{animation-delay:1.6s}
+@keyframes signalPulse{0%,100%{opacity:.15}50%{opacity:1}}
+.app.on .sig1{animation:signalPulse 1.8s ease-in-out infinite}
+.app.on .sig2{animation:signalPulse 1.8s ease-in-out .3s infinite}
+.app.on .sig3{animation:signalPulse 1.8s ease-in-out .6s infinite}
+@keyframes ledBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.app.on .led{animation:ledBlink 1.4s ease-in-out infinite}
+.app.on .led2{animation-delay:.45s}.app.on .led3{animation-delay:.9s}
+/* running status dot pulses slowly */
+@keyframes statusPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.3)}}
+.app.on .status .sdot{animation:statusPulse 2.2s ease-in-out infinite}
+/* cards fade in gently as they scroll into view (class added by JS) */
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease}
+.reveal.in{opacity:1;transform:none}
+/* live on/off: the changed card eases between states and rings once */
+.app{transition:border-color .5s ease,box-shadow .5s ease}
+.app.reveal{transition:opacity .5s ease,transform .5s ease,border-color .5s ease,box-shadow .5s ease}
+.app .ico{transition:background .6s ease,box-shadow .6s ease}
+.app .ico svg{transition:filter .6s ease,opacity .6s ease}
+.app .status{transition:background-color .5s ease,color .5s ease}
+@keyframes liveRing{0%{box-shadow:0 0 0 0 rgba(232,147,12,.55)}100%{box-shadow:0 0 0 16px rgba(232,147,12,0)}}
+.app.live-change{border-color:var(--amber);animation:liveRing 1.6s ease-out 2}
+/* history bars grow up from the baseline */
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.hist-bars .bar{transform-origin:bottom}
+.hist-bars.bars-in .bar{animation:barGrow .55s cubic-bezier(.22,.61,.36,1) both}
+/* LED light: glow rays clearly expand and fade */
+.app.on[data-app="bulb"] .rays{animation:rayPulse 1.6s ease-in-out infinite;transform-origin:40px 42px}
+@keyframes rayPulse{0%,100%{transform:scale(.88);opacity:.3}50%{transform:scale(1.16);opacity:1}}
+.app.on[data-app="bulb"] .glow-halo{animation:haloPulse 1.6s ease-in-out infinite;transform-box:view-box;transform-origin:40px 42px}
+@keyframes haloPulse{0%,100%{transform:scale(.85);opacity:.22}50%{transform:scale(1.14);opacity:.7}}
+/* water pump: impeller spins, water flows in and up the outlet */
+.pump-impeller{transform-box:view-box}
+.app.on .pump-impeller{animation:fanSpin 1.3s linear infinite;transform-origin:50px 45px}
+.app.on .pump-rise{animation:pumpRise 1.5s ease-in infinite}
+.app.on .pump-rise.pr2{animation-delay:.5s}.app.on .pump-rise.pr3{animation-delay:1s}
+@keyframes pumpRise{0%{transform:translateY(7px);opacity:0}25%{opacity:1}100%{transform:translateY(-11px);opacity:0}}
+.app.on .pump-in{animation:pumpIn 1.5s ease-in infinite}
+.app.on .pump-in.pi2{animation-delay:.5s}.app.on .pump-in.pi3{animation-delay:1s}
+@keyframes pumpIn{0%{transform:translateX(5px);opacity:0}25%{opacity:1}100%{transform:translateX(-11px);opacity:0}}
+/* laptop: chart draws itself, dot travels it, cursor blinks, shine sweeps */
+.app.on[data-app="laptop"] .screen{animation:lapGlow 2.8s ease-in-out infinite}
+@keyframes lapGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}}
+.app.on .lap-chart{stroke-dasharray:60;animation:lapChart 2.8s linear infinite}
+@keyframes lapChart{0%{stroke-dashoffset:60}72%,100%{stroke-dashoffset:0}}
+.app.on .lap-dot{animation:lapDot 2.8s linear infinite}
+@keyframes lapDot{0%{transform:translate(0,0);opacity:1}15%{transform:translate(8px,-8px)}28%{transform:translate(15px,-4px)}46%{transform:translate(24px,-16px)}62%{transform:translate(32px,-11px)}72%{transform:translate(38px,-19px);opacity:1}86%,100%{transform:translate(38px,-19px);opacity:0}}
+.app.on .lap-cursor{animation:lapCursor 1s steps(1) infinite}
+@keyframes lapCursor{0%,55%{opacity:1}56%,100%{opacity:0}}
+.app.on .lap-line{transform-box:view-box;transform-origin:21px 20px;animation:lapLine 2.8s ease-in-out infinite}
+.app.on .lap-line.ll2{animation-delay:.35s}
+@keyframes lapLine{0%,100%{transform:scaleX(.55)}45%,70%{transform:scaleX(1)}}
+.app.on .lap-shine{animation:lapShine 2.8s ease-in-out infinite}
+@keyframes lapShine{0%{transform:translateX(-22px);opacity:0}18%{opacity:.55}42%,100%{transform:translateX(46px);opacity:0}}
+@media print{.reveal{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .screen-in,.app.on .ico svg,.app.on .ico svg *,
+  .app.on .status .sdot,.hist-bars.bars-in .bar,
+  .app.live-change,.live-event.pop{animation:none!important}
+  .reveal{opacity:1;transform:none;transition:none}
+  .btn,.logout-btn,.hist-tab,.app,.app .ico,.app .ico svg,.app .status{transition:none}
+}
+</style>
+</head>
+<body>
+
+<!-- DEMO LOGIN (design only — no credentials are collected, stored, or sent) -->
+<div class="login-screen screen-in" id="loginScreen">
+  <div class="login-brand">
+    <span class="chip brand-chip"><span class="dot"></span>Demo simulation — আসল মিটারের ডেটা নয়</span>
+    <h2><span class="bolt">⚡</span> বাড়ির বিদ্যুৎ, যেখান থেকেই দেখুন</h2>
+    <p>পরিবারের কেউ বাইরে থাকলেও নিজের account-এ login করে দেখতে পারবেন — বাড়িতে আজ কী কী চলছে, কত unit খরচ হলো, আর আজকের খরচ গতকালের চেয়ে বেশি না কম।</p>
+    <ul class="login-points">
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>কোন জিনিস <b>এখন চলছে</b>, কোনটা <b>বন্ধ</b> — প্রতিটা লাইনে আলাদা sensor (premium setup)</span></li>
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>আজকের খরচ বনাম গতকাল, আর ৭ / ৩০ দিনের history graph</span></li>
+      <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>সব হিসাব automatic — কাউকে কিছু input দিতে হয় না</span></li>
+    </ul>
+  </div>
+  <div class="login-side">
+    <div class="login-card">
+      <h2 id="loginTitle" tabindex="-1">পরিবারের Login</h2>
+      <p class="login-sub">আমাদের বাড়ি-র dashboard দেখতে login করুন।</p>
+      <div class="demo-warn" id="demoWarn" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span><b>Demo login — আসল password দেবেন না, আসল product-এ cloud account দিয়ে যাচাই হবে।</b> খালি রেখে বা যেকোনো লেখা দিয়ে button চাপলেই demo dashboard খুলবে।</span>
+      </div>
+      <form id="loginForm" autocomplete="off" novalidate>
+        <div class="login-field">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" placeholder="Email address লিখুন" autocomplete="off" aria-describedby="demoWarn">
+        </div>
+        <div class="login-field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" placeholder="আসল password নয় — demo-র জন্য খালি রাখলেও চলবে" autocomplete="off" aria-describedby="demoWarn">
+        </div>
+        <button class="btn btn-solid login-btn" type="submit">Login (Demo)</button>
+      </form>
+      <div class="login-divider">অথবা</div>
+      <button class="btn google-btn" id="googleLogin" type="button">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9Z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7Z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44Z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9Z"/></svg>
+        Google দিয়ে Login (Demo)
+      </button>
+      <p class="login-fineprint">এটা শুধু login screen-এর design demo — এখানে লেখা কোনো তথ্য সংগ্রহ, সংরক্ষণ বা কোথাও পাঠানো হয় না।</p>
+    </div>
+  </div>
+</div>
+
+<div id="dashboard" hidden>
+<header class="hero">
+  <div class="wrap">
+    <div class="dash-topbar">
+      <div class="home-id">
+        <span class="home-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span>
+        <span>
+          <span class="home-name" id="homeName" tabindex="-1">আমাদের বাড়ি</span>
+          <span class="home-meta" style="display:block">পরিবারের dashboard · Demo data</span>
+        </span>
+      </div>
+      <button class="logout-btn" id="logoutBtn" type="button">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+        Logout
+      </button>
+    </div>
+    <div class="chiprow">
+      <span class="chip"><span class="dot"></span>Demo simulation — আসল মিটারের ডেটা নয়</span>
+      <span class="chip">ESP32 + PZEM-004T</span>
+      <span class="chip">Wi-Fi Dashboard</span>
+    </div>
+    <h1><span class="bolt">⚡</span> IoT Energy Meter</h1>
+    <p class="lead">বাসার বিদ্যুৎ এখন কত ওয়াট খরচ হচ্ছে, আজ কোন জিনিস কতক্ষণ চলেছে, কয় ইউনিট গেল, আর মাস শেষে বিল কত আসতে পারে — সব হিসাব automatic, এক জায়গায়। তোমাকে কিছু লিখতে বা বদলাতে হবে না, শুধু খুলে দেখলেই হবে।</p>
+    <div class="hero-links">
+      <a class="btn btn-amber" href="#live">লাইভ ড্যাশবোর্ড দেখো ↓</a>
+      <a class="btn btn-ghost" href="#history">আগের খরচ</a>
+      <a class="btn btn-ghost" href="#bill">বিলের হিসাব</a>
+      <a class="btn btn-ghost" href="#how">কীভাবে কাজ করে</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- LIVE -->
+  <section id="live">
+    <h2>এখন বাসায় কত বিদ্যুৎ খরচ হচ্ছে?</h2>
+    <p class="sub">সব হিসাব automatic আসছে — তোমাকে কোনো input দিতে হবে না। <span class="tag">Demo data</span> এই পেজের সংখ্যাগুলো উদাহরণ; আসল ডিভাইস বসালে একই জায়গায় PZEM-004T সেন্সর থেকে ESP32 হয়ে Wi-Fi দিয়ে সত্যিকারের রিডিং আসবে।</p>
+    <div class="compare" aria-label="আজ ও গতকালের মোট খরচ">
+      <div class="cmp today">
+        <div class="cap">আজকের মোট খরচ</div>
+        <div class="big"><span id="cmpToday">0.0</span> <small>unit</small></div>
+        <div class="tk" id="cmpTodayTk">আনুমানিক ০ টাকা</div>
+      </div>
+      <div class="cmp">
+        <div class="cap">গতকালের মোট খরচ</div>
+        <div class="big"><span id="cmpYday">0.0</span> <small>unit</small></div>
+        <div class="tk" id="cmpYdayTk">আনুমানিক ০ টাকা</div>
+      </div>
+      <div class="cmp diff">
+        <div class="cap">গতকালের তুলনায় আজ</div>
+        <div class="big" id="cmpDiff">—</div>
+        <div class="tk" id="cmpDiffTk">—</div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card gauge-card">
+        <div class="gauge">
+          <!-- true semicircle: centre (150,138), radius 110 — arc, ticks, needle and tip dot all share it -->
+          <svg viewBox="0 0 300 210" aria-hidden="true">
+            <path d="M 40 138 A 110 110 0 0 1 260 138" fill="none" stroke="var(--line)" stroke-width="18" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 40 138 A 110 110 0 0 1 260 138" fill="none" stroke="var(--amber)" stroke-width="18"
+                  stroke-linecap="round" stroke-dasharray="345.6" stroke-dashoffset="345.6"/>
+            <g id="gaugeTicks" stroke="var(--muted)" stroke-linecap="round"></g>
+            <line id="gaugeNeedle" x1="166" y1="138" x2="58" y2="138" stroke="var(--amber)" stroke-width="5" stroke-linecap="round"/>
+            <circle id="gaugeDot" cx="40" cy="138" r="8" fill="#ffc44d" stroke="var(--panel)" stroke-width="3"/>
+            <circle cx="150" cy="138" r="8" fill="var(--panel)" stroke="var(--amber)" stroke-width="4"/>
+            <circle cx="150" cy="138" r="2.6" fill="var(--amber)"/>
+            <text class="tick-label" x="40" y="164" text-anchor="middle">0</text>
+            <text class="tick-label" x="260" y="164" text-anchor="middle">4500</text>
+          </svg>
+          <div class="gauge-center">
+            <div class="big" id="powerNow">0</div>
+            <div class="unit">Watt (ওয়াট) এখন চলছে</div>
+          </div>
+        </div>
+        <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
+          <polygon id="sparkFill" points=""></polygon>
+          <polyline id="sparkLine" points=""></polyline>
+        </svg>
+        <div class="live-note">শেষ ১ মিনিটের ওঠানামা · প্রতি ১.৫ সেকেন্ডে আপডেট (ডেমো)</div>
+        <div class="live-event" id="liveEvent" role="status" aria-live="polite">Live demo চলছে — প্রতি ৮–১৫ সেকেন্ডে একটা করে জিনিস চালু/বন্ধ হবে, একটু তাকালেই দেখতে পাবে</div>
+      </div>
+      <div class="metrics" id="metrics">
+        <div class="metric"><div class="k">Voltage · ভোল্টেজ</div><div class="v" id="mVolt">230 <small>V</small></div></div>
+        <div class="metric"><div class="k">Current · কারেন্ট</div><div class="v" id="mAmp">0.00 <small>A</small></div></div>
+        <div class="metric"><div class="k">Power Factor</div><div class="v" id="mPf">0.95</div></div>
+        <div class="metric"><div class="k">Frequency</div><div class="v" id="mHz">50.0 <small>Hz</small></div></div>
+        <div class="metric hot"><div class="k">আজকের গতিতে মাসে (৩০ দিন)</div><div class="v" id="mMonth">0 <small>unit</small></div></div>
+        <div class="metric hot"><div class="k">মাসের বিল</div><div class="v" id="mMonthTk">আনুমানিক ০ টাকা</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APPLIANCES -->
+  <section id="appliances">
+    <h2>আজ বাড়ির কোন জিনিস কতটুকু চলছে? <span class="tag">Premium setup</span></h2>
+    <p class="sub">এটা <b>premium setup</b> — ফ্রিজ, এসি, পানির মোটরসহ প্রতিটা গুরুত্বপূর্ণ লাইনে আলাদা sensor থাকায় প্রতিটা জিনিস <b>এখন চলছে কিনা</b>, <b>আজ কত ঘণ্টা চলেছে</b>, <b>আজ কত unit</b> খরচ করেছে আর <b>কত টাকা</b> — সব আলাদা করে automatic হিসাব হয়ে এখানে আসে, তোমাকে কিছু লিখতে হবে না। <span class="tag">Demo data</span> টাকার হিসাবটা মাসের আনুমানিক বিলের গড় দামে ধরা।</p>
+    <div class="inventory" id="inventory"></div>
+    <div class="app-list" id="appList"></div>
+    <div class="summary-strip">
+      <div class="pill"><span>এখন চলছে</span><b id="sumNow" style="font-family:inherit;font-size:1.05rem">—</b></div>
+      <div class="pill"><span>আজকের মোট খরচ</span><b id="sumDay">0 unit</b></div>
+      <div class="pill"><span>আজ সবচেয়ে বেশি খরচ করেছে</span><b id="sumTop" style="font-family:inherit;font-size:1.05rem">—</b></div>
+    </div>
+    <div class="sensor-note">
+      <b>Premium setup:</b> প্রতিটা গুরুত্বপূর্ণ লাইনে আলাদা sensor বসানো থাকে, তাই কোন জিনিস এখন চলছে, কোনটা বন্ধ, আজ কত ঘণ্টা চলেছে আর কত unit খরচ করেছে — সব আলাদা করে দেখা যায়। <span class="tag">Demo data</span> আসল hardware এখনো connect হয়নি বলে এই সংখ্যাগুলো demo; sensor বসালে একই জায়গায় আসল রিডিং automatic আসবে।
+    </div>
+  </section>
+
+  <!-- HOURLY -->
+  <section>
+    <h2>আজ দিনের কোন সময়ে বেশি খরচ হয়েছে?</h2>
+    <p class="sub"><span class="tag">Demo data</span> হ্যাঁ, এই গ্রাফে <b>Watt</b>-ই দেখানো হচ্ছে — প্রতিটা bar-এর উচ্চতা মানে ওই ঘণ্টায় গড়ে কত Watt চলেছে। লালচে bar-টাই আজকের সবচেয়ে বেশি খরচের ঘণ্টা, নিচে সময়টা বাংলায় লিখেও দেওয়া আছে।</p>
+    <div class="card">
+      <div class="peak-note" id="peakNote" role="status"></div>
+      <div class="bars hour-bars" id="bars"></div>
+      <div class="bar-labels" id="barLabels"></div>
+      <div class="dayparts" id="dayparts" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history">
+    <h2>আগের খরচ কেমন ছিল?</h2>
+    <p class="sub"><span class="tag">Demo history</span> নিচের graph-টা demo — আজকের মোট খরচের উপর ভিত্তি করে বাস্তবসম্মত ওঠানামা দিয়ে তৈরি। শুক্র–শনিবারে বাসায় থাকা বেশি বলে খরচ একটু বেশি ধরা হয়েছে। যেকোনো bar-এ চাপ দিলে সেই দিনের হিসাব দেখাবে।</p>
+    <div class="card">
+      <div class="hist-tabs" role="tablist" aria-label="History-র সময়কাল">
+        <button type="button" class="hist-tab" role="tab" aria-selected="true" data-days="7">গত ৭ দিন</button>
+        <button type="button" class="hist-tab" role="tab" aria-selected="false" data-days="30">গত ৩০ দিন</button>
+      </div>
+      <div class="hist-summary">
+        <div class="pill"><span id="histTotalCap">গত ৭ দিনে মোট</span><b id="histTotal">0 unit</b></div>
+        <div class="pill"><span>গড় প্রতিদিন</span><b id="histAvg">0 unit</b></div>
+        <div class="pill"><span>মোট টাকার হিসাব (স্ল্যাব অনুযায়ী)</span><b id="histTaka">আনুমানিক ০ টাকা</b></div>
+        <div class="pill"><span>সর্বোচ্চ খরচের দিন ▲</span><b id="histMax" style="font-family:inherit;font-size:1.02rem">—</b></div>
+      </div>
+      <div class="bars hist-bars" id="histBars"></div>
+      <div class="bar-labels" id="histLabels"></div>
+      <div class="hist-legend">
+        <span><span class="sw past"></span>আগের দিন</span>
+        <span><span class="sw today"></span>আজ</span>
+        <span><span class="sw max"></span>সর্বোচ্চ খরচের দিন</span>
+      </div>
+      <div class="hist-detail" id="histDetail" role="status"></div>
+      <p class="hist-note">আসল ডিভাইসে প্রতিদিনের মোট খরচ cloud-এ জমা হয়ে ঠিক এই graph-এই আসবে।</p>
+    </div>
+  </section>
+
+  <!-- BILL -->
+  <section id="bill">
+    <h2>মাসের বিলের হিসাব</h2>
+    <p class="sub">বাংলাদেশে বাসার বিল এক দামে হয় না — ইউনিট বাড়লে প্রতি ইউনিটের দাম ধাপে ধাপে (slab) বাড়ে। নিচের হিসাবটা আজকের automatic মোট খরচ থেকেই হয়েছে, BERC-এর আবাসিক স্ল্যাব (জুন ২০২৬ থেকে কার্যকর) দিয়ে।</p>
+    <div class="grid2 grid2eq">
+      <div class="card bill-auto">
+        <div class="auto-flow">
+          <div class="af"><span>আজকের মোট খরচ</span><b id="billTodayUnits">0 unit</b></div>
+          <div class="arrow">→</div>
+          <div class="af"><span>এই গতিতে মাসে (৩০ দিন)</span><b id="billMonthUnits">0 unit</b></div>
+        </div>
+        <p class="hint">১ ইউনিট = ১ kWh = ১০০০ ওয়াট ১ ঘণ্টা চললে। প্রতিদিন আজকের মতোই খরচ হলে মাসে যত unit হবে, সেই হিসাবেই পাশের বিলটা বের করা হয়েছে — তোমাকে কোনো সংখ্যা বসাতে হবে না।</p>
+        <p class="hint">Sanctioned load ধরা হয়েছে 2 kW (সাধারণ বাসা) — demand charge প্রতি kW-তে ৪২ টাকা/মাস।</p>
+        <div class="formula">
+          <div class="f">বিল = স্ল্যাবের টাকা + Demand charge + মিটার ভাড়া ৪০ টাকা, তার উপর 5% VAT</div>
+          <p>মাসে ৫০ ইউনিট বা তার কম হলে পুরোটাই lifeline দামে (৪.৬৩ টাকা/ইউনিট)। ৫১ ইউনিট হলেই সাধারণ স্ল্যাব শুরু।</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="bill-total-hero">
+          <div class="cap">মাসের বিল</div>
+          <div class="amt" id="billTotal">আনুমানিক ০ টাকা</div>
+          <div class="cap" id="billPerUnit">—</div>
+        </div>
+        <table aria-label="বিলের ভাঙতি হিসাব">
+          <thead><tr><th>ধাপ</th><th>ইউনিট</th><th>দাম/ইউনিট</th><th>টাকা</th></tr></thead>
+          <tbody id="billRows"></tbody>
+        </table>
+        <div class="row-btns">
+          <button class="btn btn-soft" id="copyBill" type="button">হিসাবটা কপি করো</button>
+          <span id="copyMsg" role="status" style="align-self:center;color:var(--muted);font-size:.9rem"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section id="how">
+    <h2>প্রজেক্টটা কীভাবে কাজ করে?</h2>
+    <p class="sub">আসল হার্ডওয়্যারে এই ড্যাশবোর্ডের সংখ্যাগুলো আসে এভাবে —</p>
+    <div class="grid2 grid2eq">
+      <div class="card flow">
+        <div class="step"><div class="n">1</div><div>
+          <h3>AC mains → PZEM-004T</h3>
+          <p>বাসার মেইন লাইনের তার CT (current transformer) ক্ল্যাম্পের ভেতর দিয়ে যায়। PZEM-004T মডিউল ভোল্টেজ, কারেন্ট, পাওয়ার, এনার্জি (kWh), ফ্রিকোয়েন্সি আর power factor মাপে।</p>
+        </div></div>
+        <div class="step"><div class="n">2</div><div>
+          <h3>PZEM → ESP32 (UART)</h3>
+          <p>PZEM-এর TX যায় ESP32-এর <span class="mono">GPIO16</span>-তে, ESP32-এর <span class="mono">GPIO17</span> থেকে RX আসে। ESP32 Modbus-RTU প্রোটোকলে প্রতি কয়েক সেকেন্ডে রিডিং পড়ে।</p>
+        </div></div>
+        <div class="step"><div class="n">3</div><div>
+          <h3>ESP32 → Wi-Fi → Dashboard</h3>
+          <p>ESP32 বাসার Wi-Fi-তে যুক্ত হয়ে রিডিং ওয়েব ড্যাশবোর্ডে পাঠায়। ফোন থেকেই দেখা যায় এখন কত ওয়াট চলছে, আজ কয় ইউনিট গেল।</p>
+        </div></div>
+        <div class="step"><div class="n">4</div><div>
+          <h3>হিসাব: ইউনিট → টাকা</h3>
+          <p>জমা হওয়া kWh-কে স্ল্যাব অনুযায়ী ভাগ করে demand charge, মিটার ভাড়া আর VAT যোগ করলেই মাসের আনুমানিক বিল — ঠিক উপরের ক্যালকুলেটরের মতো।</p>
+        </div></div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h3 style="margin:0 0 10px">Wiring (code অনুযায়ী যাচাই করা)</h3>
+          <table aria-label="Wiring table">
+            <thead><tr><th>থেকে</th><th style="text-align:left">যাবে</th></tr></thead>
+            <tbody>
+              <tr><td>PZEM-004T TX</td><td style="text-align:left" class="mono">ESP32 GPIO16 (RX2)</td></tr>
+              <tr><td>PZEM-004T RX</td><td style="text-align:left" class="mono">ESP32 GPIO17 (TX2)</td></tr>
+              <tr><td>PZEM-004T 5V / GND</td><td style="text-align:left" class="mono">ESP32 5V / GND</td></tr>
+              <tr><td>CT clamp</td><td style="text-align:left">মেইন লাইনের live তারে</td></tr>
+              <tr><td>OLED display <span class="tag">planned</span></td><td style="text-align:left">code-এ এখনো যোগ হয়নি</td></tr>
+            </tbody>
+          </table>
+          <div class="formula">
+            <div class="f">P = V × I × PF</div>
+            <p>Power (Watt) = Voltage × Current × Power Factor। যেমন 230V × 2A × 0.95 ≈ 437W।</p>
+          </div>
+          <div class="formula">
+            <div class="f">Unit (kWh) = Watt × ঘণ্টা ÷ 1000</div>
+            <p>1500W-এর AC ৪ ঘণ্টা চললে 1500 × 4 ÷ 1000 = 6 unit। শুধু এই একটাই মাসে 180 unit!</p>
+          </div>
+        </div>
+        <div class="warn">
+          <b>⚠ Safety:</b> PZEM-004T সরাসরি 230V AC মেইন লাইনে যুক্ত হয়। তারে হাত দেওয়ার আগে মেইন সুইচ বন্ধ করতে হয়, আর ESP32-র দিকটা যেন কোনোভাবেই মেইন লাইনের সংস্পর্শে না আসে — CT ক্ল্যাম্প ব্যবহারের সুবিধাই এটা, কারেন্ট মাপা হয় তার না কেটেই।
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p style="margin:0 0 8px">এই পেজটা <b>Md. Razin Shreyas Ruman</b>-এর IoT Energy Meter প্রজেক্টের ডেডিকেটেড ড্যাশবোর্ড। উপরের সংখ্যাগুলো demo data — গ্রাহকের automatic view-টা কেমন হবে সেটাই দেখানো হয়েছে; আসল হার্ডওয়্যার বসালে একই জায়গায় ESP32 থেকে সত্যিকারের রিডিং automatic আসবে, গ্রাহককে কিছু input দিতে হবে না। বিলের স্ল্যাব BERC আবাসিক ট্যারিফ (জুন ২০২৬) অনুযায়ী, আনুমানিক হিসাবের জন্য।</p>
+    <a href="https://razin-shreyas-portfolio.netlify.app">← Portfolio-তে ফিরে যাও</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/Hulk1600">GitHub: Hulk1600</a>
+  </footer>
+</main>
+</div><!-- /#dashboard -->
+
+<script>
+// Demo login only: nothing typed here is read for verification, stored, or sent anywhere.
+// Any input (or none) opens the demo dashboard; fields are cleared immediately.
+(function(){
+  "use strict";
+  var loginScreen = document.getElementById("loginScreen");
+  var dashboard = document.getElementById("dashboard");
+  var email = document.getElementById("loginEmail");
+  var password = document.getElementById("loginPassword");
+  function clearFields(){ email.value = ""; password.value = ""; }
+  function replayFade(el){
+    el.classList.remove("screen-in");
+    void el.offsetWidth;
+    el.classList.add("screen-in");
+  }
+  function enterDashboard(){
+    clearFields();
+    loginScreen.hidden = true;
+    dashboard.hidden = false;
+    replayFade(dashboard);
+    if (window.__dashEnter) window.__dashEnter();
+    window.scrollTo(0, 0);
+    document.getElementById("homeName").focus({preventScroll:true});
+  }
+  function logout(){
+    clearFields();
+    dashboard.hidden = true;
+    loginScreen.hidden = false;
+    replayFade(loginScreen);
+    if (window.__dashExit) window.__dashExit();
+    window.scrollTo(0, 0);
+    document.getElementById("loginTitle").focus({preventScroll:true});
+  }
+  document.getElementById("loginForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    enterDashboard();
+  });
+  document.getElementById("googleLogin").addEventListener("click", enterDashboard);
+  document.getElementById("logoutBtn").addEventListener("click", logout);
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var ICONS = {
+    fan:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="fanB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0369a1"/></linearGradient></defs><rect x="24" y="4" width="32" height="6" rx="3" fill="#334155"/><rect x="37.5" y="10" width="5" height="20" fill="#64748b"/><g class="fan-blades"><path d="M40 44 Q58 26 72 34 Q62 50 40 44Z" fill="url(#fanB)"/><path d="M40 44 Q22 26 8 34 Q18 50 40 44Z" fill="url(#fanB)" opacity=".85"/><path d="M40 44 Q30 64 40 74 Q52 62 40 44Z" fill="url(#fanB)" opacity=".7"/></g><circle cx="40" cy="44" r="9" fill="#0f766e"/><circle cx="40" cy="44" r="5" fill="#fbbf24"/><circle cx="38" cy="42" r="1.6" fill="#fff7d6"/></svg>',
+    bulb:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="bulbG" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fffbe6"/><stop offset=".55" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs><circle class="glow-halo" cx="40" cy="42" r="26" fill="#facc15" opacity=".4"/><g class="rays" stroke="#f59e0b" stroke-width="3.4" stroke-linecap="round"><path d="M40 8v6M14 20l4 4M66 20l-4 4M10 42h6M64 42h6M18 64l4-4M62 64l-4-4"/></g><rect x="38.5" y="2" width="3" height="10" fill="#475569"/><path d="M40 18a17 17 0 0 1 9 31c-2 1.6-3 3.4-3 6H34c0-2.6-1-4.4-3-6a17 17 0 0 1 9-31Z" fill="url(#bulbG)" stroke="#d97706" stroke-width="1.6"/><path d="M34 44l3-8 3 6 3-6 3 8" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="33" y="56" width="14" height="5" rx="2" fill="#64748b"/><rect x="34" y="62" width="12" height="5" rx="2" fill="#475569"/><ellipse cx="33" cy="30" rx="4" ry="7" fill="#fff" opacity=".65" transform="rotate(-18 33 30)"/></svg>',
+    fridge:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="frG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".5" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0284c7"/></linearGradient><clipPath id="frC"><rect x="24" y="6" width="32" height="64" rx="6"/></clipPath></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><rect x="24" y="6" width="32" height="64" rx="6" fill="url(#frG)" stroke="#0369a1" stroke-width="1.6"/><path d="M24 28h32" stroke="#0369a1" stroke-width="2"/><g clip-path="url(#frC)"><rect class="shine" x="30" y="2" width="9" height="72" fill="#fff" opacity=".55" transform="skewX(-14)"/></g><rect x="50" y="13" width="3.4" height="10" rx="1.7" fill="#0c4a6e"/><rect x="50" y="33" width="3.4" height="16" rx="1.7" fill="#0c4a6e"/><circle cx="33" cy="16" r="3.4" fill="#ef4444"/><circle cx="41" cy="20" r="2.8" fill="#facc15"/><rect x="30" y="38" width="11" height="14" rx="2" fill="#fffbeb" stroke="#f59e0b"/><path d="M32.5 43h6M32.5 47h6" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/><circle cx="46" cy="58" r="3" fill="#22c55e"/><path d="M28 70v3M52 70v3" stroke="#334155" stroke-width="3" stroke-linecap="round"/></svg>',
+    tv:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="tvS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".6" stop-color="#a5f3fc"/><stop offset="1" stop-color="#4ade80"/></linearGradient><clipPath id="tvC"><rect x="10" y="14" width="60" height="40" rx="4"/></clipPath></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><path d="M28 12 16 3M52 12 64 3" stroke="#475569" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="3" r="2.4" fill="#ef4444"/><circle cx="64" cy="3" r="2.4" fill="#ef4444"/><rect x="7" y="11" width="66" height="46" rx="6" fill="#1e293b"/><g class="screen"><rect x="10" y="14" width="60" height="40" rx="4" fill="url(#tvS)"/><circle cx="58" cy="23" r="6" fill="#fde047"/><path d="M10 46 28 30l10 9 12-13 20 20v8H10Z" fill="#16a34a"/><path d="M10 50 30 38l14 8 26-6v14H10Z" fill="#15803d" opacity=".8"/><ellipse cx="24" cy="22" rx="9" ry="3.6" fill="#fff" opacity=".9"/><ellipse cx="44" cy="19" rx="7" ry="3" fill="#fff" opacity=".8"/></g><g clip-path="url(#tvC)"><rect class="shine" x="22" y="10" width="10" height="48" fill="#fff" opacity=".4" transform="skewX(-16)"/></g><circle cx="40" cy="34" r="9" fill="#000" opacity=".28"/><path d="M37 29l9 5-9 5Z" fill="#fff"/><path d="M40 57v7M26 68h28" stroke="#334155" stroke-width="4" stroke-linecap="round"/><circle cx="66" cy="53" r="1.8" fill="#22c55e"/></svg>',
+    ac:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="acG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/></linearGradient></defs><rect x="8" y="12" width="64" height="26" rx="9" fill="url(#acG)" stroke="#0284c7" stroke-width="1.8"/><rect x="14" y="29" width="52" height="5" rx="2.5" fill="#0369a1"/><path d="M18 31.5h44" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/><rect x="55" y="17" width="12" height="7" rx="2" fill="#0c4a6e"/><text x="61" y="22.6" font-size="6.5" font-weight="bold" fill="#4ade80" text-anchor="middle" font-family="monospace">24°</text><circle cx="17" cy="20" r="2.6" fill="#22c55e"/><path d="M24 20h22" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/><g fill="none" stroke="#38bdf8" stroke-width="3.4" stroke-linecap="round"><path class="air" d="M22 44c-4 5 4 7 0 13"/><path class="air air2" d="M40 44c-4 5 4 7 0 13"/><path class="air air3" d="M58 44c-4 5 4 7 0 13"/></g><path d="M14 68h8M58 68h8" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/></svg>',
+    pump:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="puMotor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset=".55" stop-color="#2563eb"/><stop offset="1" stop-color="#1e40af"/></linearGradient><linearGradient id="puHouse" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0284c7"/></linearGradient></defs><ellipse cx="40" cy="73" rx="30" ry="3.4" fill="#000" opacity=".12"/><rect x="43" y="10" width="10" height="24" fill="#cbd5e1" stroke="#64748b" stroke-width="1.6"/><rect x="46" y="12" width="4" height="21" fill="#38bdf8"/><rect x="38" y="4" width="20" height="7" rx="2.4" fill="#475569"/><circle cx="42" cy="7.5" r="1.5" fill="#e2e8f0"/><circle cx="54" cy="7.5" r="1.5" fill="#e2e8f0"/><circle class="pump-rise" cx="48" cy="27" r="2.1" fill="#f0f9ff"/><circle class="pump-rise pr2" cx="48" cy="27" r="2.1" fill="#f0f9ff"/><circle class="pump-rise pr3" cx="48" cy="27" r="2.1" fill="#f0f9ff"/><rect x="60" y="40.5" width="17" height="10" fill="#cbd5e1" stroke="#64748b" stroke-width="1.6"/><rect x="60" y="44" width="15" height="3.2" fill="#38bdf8"/><rect x="73" y="36.5" width="5.5" height="18" rx="2.2" fill="#475569"/><circle cx="75.7" cy="40" r="1.4" fill="#e2e8f0"/><circle cx="75.7" cy="51" r="1.4" fill="#e2e8f0"/><circle class="pump-in" cx="72" cy="45.6" r="2" fill="#f0f9ff"/><circle class="pump-in pi2" cx="72" cy="45.6" r="2" fill="#f0f9ff"/><circle class="pump-in pi3" cx="72" cy="45.6" r="2" fill="#f0f9ff"/><rect x="8" y="31" width="30" height="27" rx="7" fill="url(#puMotor)" stroke="#1e3a8a" stroke-width="1.8"/><path d="M15 33v23M21 33v23M27 33v23M33 33v23" stroke="#1d4ed8" stroke-width="2.6" opacity=".6"/><ellipse cx="9" cy="44.5" rx="4" ry="12" fill="#1e40af"/><circle cx="9" cy="44.5" r="3" fill="#93c5fd"/><rect x="16" y="21" width="17" height="11" rx="3" fill="#1e293b"/><rect x="20.5" y="16.5" width="8" height="5.5" rx="2" fill="#475569"/><circle cx="20" cy="26.5" r="1.6" fill="#facc15"/><path d="M28 24.5h3M28 28h3" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/><rect x="35" y="38.5" width="9" height="13" fill="#64748b"/><circle cx="50" cy="45" r="18" fill="url(#puHouse)" stroke="#075985" stroke-width="2"/><circle cx="50" cy="45" r="12.5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/><g class="pump-impeller" fill="#0284c7"><path d="M50 45 Q59 37 62 44 Q56 50 50 45Z"/><path d="M50 45 Q59 37 62 44 Q56 50 50 45Z" transform="rotate(90 50 45)"/><path d="M50 45 Q59 37 62 44 Q56 50 50 45Z" transform="rotate(180 50 45)"/><path d="M50 45 Q59 37 62 44 Q56 50 50 45Z" transform="rotate(270 50 45)"/></g><circle cx="50" cy="45" r="3.8" fill="#0369a1"/><circle cx="50" cy="45" r="1.5" fill="#f0f9ff"/><circle cx="38" cy="33" r="1.7" fill="#334155"/><circle cx="62" cy="33" r="1.7" fill="#334155"/><circle cx="38" cy="57" r="1.7" fill="#334155"/><circle cx="62" cy="57" r="1.7" fill="#334155"/><rect x="12" y="57" width="8" height="8" fill="#334155"/><rect x="27" y="57" width="8" height="8" fill="#334155"/><rect x="44" y="60" width="12" height="5" fill="#334155"/><rect x="4" y="65" width="72" height="6" rx="3" fill="#334155"/><path d="M8 67.4h64" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    wash:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="waG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#a5b4fc"/></linearGradient><radialGradient id="waD" cx=".4" cy=".35" r=".85"><stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#2563eb"/></radialGradient></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><rect x="18" y="6" width="44" height="64" rx="7" fill="url(#waG)" stroke="#6366f1" stroke-width="1.8"/><rect x="22" y="11" width="16" height="7" rx="2" fill="#c7d2fe"/><circle cx="52" cy="14.5" r="4.4" fill="#334155"/><circle cx="52" cy="14.5" r="1.8" fill="#facc15"/><circle cx="40" cy="46" r="17" fill="#312e81"/><circle cx="40" cy="46" r="14" fill="url(#waD)"/><g class="drum"><circle cx="33" cy="40" r="4.6" fill="#f472b6"/><circle cx="47" cy="43" r="4" fill="#facc15"/><circle cx="39" cy="53" r="4.4" fill="#4ade80"/><circle cx="40" cy="46" r="2.2" fill="#fff" opacity=".85"/></g><path d="M27 52c5-4 9 2 13-1s8 1 13-2v8a14 14 0 0 1-26 0Z" fill="#38bdf8" opacity=".55"/><ellipse cx="33" cy="37" rx="4" ry="7" fill="#fff" opacity=".5" transform="rotate(-20 33 37)"/><circle cx="27" cy="65" r="1.8" fill="#22c55e"/><circle cx="33" cy="65" r="1.8" fill="#38bdf8"/></svg>',
+    cooker:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="coG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fda4af"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><g fill="none" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"><path class="steam" d="M28 22c-3-5 3-7 0-12"/><path class="steam steam2" d="M40 22c-3-5 3-7 0-12"/><path class="steam steam3" d="M52 22c-3-5 3-7 0-12"/></g><path d="M16 38a24 12 0 0 1 48 0Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6"/><ellipse cx="40" cy="38" rx="24" ry="5" fill="#fff7ed"/><ellipse cx="40" cy="37" rx="17" ry="3.6" fill="#fef3c7"/><circle cx="40" cy="27" r="4" fill="#334155"/><path d="M15 40h50l-4 26a6 6 0 0 1-6 5H25a6 6 0 0 1-6-5Z" fill="url(#coG)" stroke="#9f1239" stroke-width="1.6"/><path d="M15 46c-6 0-8 8-2 10M65 46c6 0 8 8 2 10" fill="none" stroke="#881337" stroke-width="3.4" stroke-linecap="round"/><rect x="31" y="52" width="18" height="10" rx="3" fill="#fff1f2"/><circle cx="36" cy="57" r="2.4" fill="#f59e0b"/><path d="M41 57h5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="28" cy="50" rx="3.4" ry="8" fill="#fff" opacity=".45" transform="rotate(-8 28 50)"/></svg>',
+    laptop:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="laS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#0891b2"/></linearGradient><clipPath id="lapC"><rect x="17" y="15" width="46" height="32" rx="3"/></clipPath></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><rect x="14" y="12" width="52" height="38" rx="5" fill="#1e293b"/><g class="screen"><rect x="17" y="15" width="46" height="32" rx="3" fill="url(#laS)"/><rect class="lap-line" x="21" y="18.6" width="15" height="3.4" rx="1.7" fill="#e0f2fe"/><rect class="lap-cursor" x="38" y="17.8" width="2.8" height="5.2" rx="1" fill="#fde047"/><rect class="lap-line ll2" x="21" y="24.4" width="10" height="3" rx="1.5" fill="#a5f3fc" opacity=".8"/><polyline class="lap-chart" points="21,42 29,34 36,38 45,26 53,31 59,23" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle class="lap-dot" cx="21" cy="42" r="3" fill="#facc15" stroke="#fff7d6" stroke-width="1.2"/></g><g clip-path="url(#lapC)"><g transform="skewX(-16)"><rect class="lap-shine" x="26" y="12" width="9" height="38" fill="#fff" opacity=".4"/></g></g><circle cx="40" cy="13.5" r="1.2" fill="#94a3b8"/><path d="M10 52h60l5 12a3 3 0 0 1-3 4H8a3 3 0 0 1-3-4Z" fill="#475569"/><path d="M14 56h52l2.4 6H11.6Z" fill="#334155"/><g fill="#94a3b8"><rect x="19" y="57.4" width="6" height="3" rx="1"/><rect x="28" y="57.4" width="6" height="3" rx="1"/><rect x="37" y="57.4" width="6" height="3" rx="1"/><rect x="46" y="57.4" width="6" height="3" rx="1"/><rect x="55" y="57.4" width="6" height="3" rx="1"/></g><circle class="led" cx="68" cy="59" r="1.9" fill="#4ade80"/></svg>',
+    router:'<svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="roG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs><ellipse cx="40" cy="72" rx="24" ry="4" fill="#000" opacity=".12"/><path d="M22 46 12 14M58 46 68 14" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/><circle cx="12" cy="13" r="3.4" fill="#38bdf8"/><circle cx="68" cy="13" r="3.4" fill="#38bdf8"/><g fill="none" stroke="#0ea5e9" stroke-width="3.6" stroke-linecap="round"><path class="sig3" d="M26 22a20 20 0 0 1 28 0"/><path class="sig2" d="M31 29a13 13 0 0 1 18 0"/><path class="sig1" d="M35.5 35.5a6.5 6.5 0 0 1 9 0"/></g><circle cx="40" cy="41" r="3" fill="#0ea5e9"/><rect x="12" y="46" width="56" height="20" rx="8" fill="url(#roG)" stroke="#020617" stroke-width="1.4"/><path d="M18 52h44" stroke="#475569" stroke-width="2.4" stroke-linecap="round"/><circle class="led" cx="22" cy="60" r="2.6" fill="#22c55e"/><circle class="led led2" cx="31" cy="60" r="2.6" fill="#38bdf8"/><circle class="led led3" cx="40" cy="60" r="2.6" fill="#facc15"/><rect x="50" y="57.4" width="12" height="5" rx="2.5" fill="#1e293b" stroke="#475569"/></svg>'
+  };
+  // qty = বাড়িতে মোট কয়টা আছে; onQty = এখন কয়টা চলছে; w = প্রতিটার Watt;
+  // hours = প্রতিটা আজ গড়ে কত ঘণ্টা চলেছে; win = hourly chart-এর সাধারণ সময়
+  var APPS = [
+    {id:"fan",    name:"Ceiling Fan",      bn:"সিলিং ফ্যান",        qty:3, onQty:3, w:75,   hours:14, win:[0,24]},
+    {id:"bulb",   name:"LED Lights",       bn:"LED লাইট",           qty:6, onQty:6, w:10,   hours:7,  win:[17,24]},
+    {id:"fridge", name:"Fridge",           bn:"ফ্রিজ",              qty:1, onQty:1, w:150,  hours:12, win:[0,24]},
+    {id:"tv",     name:"TV",               bn:"টিভি",               qty:1, onQty:1, w:100,  hours:5,  win:[18,23]},
+    {id:"ac",     name:"AC (1.5 Ton)",     bn:"এসি",                qty:1, onQty:1, w:1500, hours:4,  win:[21,24]},
+    {id:"pump",   name:"Water Pump",       bn:"পানির মোটর",         qty:1, onQty:1, w:750,  hours:1,  win:[7,9]},
+    {id:"wash",   name:"Washing Machine",  bn:"ওয়াশিং মেশিন",      qty:1, onQty:1, w:500,  hours:1,  win:[9,11]},
+    {id:"cooker", name:"Rice Cooker",      bn:"রাইস কুকার",         qty:1, onQty:1, w:700,  hours:1.5,win:[12,14]},
+    {id:"laptop", name:"Laptop",           bn:"ল্যাপটপ",            qty:1, onQty:1, w:65,   hours:6,  win:[9,22]},
+    {id:"router", name:"Wi-Fi Router",     bn:"রাউটার",             qty:1, onQty:1, w:10,   hours:24, win:[0,24]}
+  ];
+  // ---- demo scenario: প্রতিবার page load/refresh-এ কোনটা চলছে random বদলায় ----
+  // বাস্তব বাড়ির মতো করে: Wi-Fi router, fridge আর কিছু light সবসময় চলে;
+  // fan ১–৩টা, light ৩–৬টা; বাকিগুলো সম্ভাবনা অনুযায়ী on/off
+  // (AC, pump, washing machine, rice cooker তুলনামূলক কম সময় চলে)।
+  // আজকের চলার ঘণ্টাও এই state অনুযায়ী বদলায় — এখন বন্ধ থাকলেও দিনের
+  // আগের ভাগে চলতে পারে বলে ঘণ্টা কম হলেও শূন্য নয় (washing/AC ছাড়া)।
+  // Card, মোট Watt, gauge, summary — সবই এই একই state থেকে হিসাব হয়।
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function chance(p){ return Math.random() < p; }
+  function hoursBetween(min, max){
+    return Math.round((min + Math.random() * (max - min)) * 10) / 10;
+  }
+  var lastOn = null; // আগের scenario-তে কোনটা কয়টা চলছিল
+  function randomizeScenario(){
+    var byId = {};
+    APPS.forEach(function(a){ byId[a.id] = a; });
+    // সবসময় চলবে
+    byId.router.onQty = 1; byId.router.hours = 24;
+    byId.fridge.onQty = 1; byId.fridge.hours = hoursBetween(11, 13);
+    // fan ১–৩টা, light ৩–৬টা — সমান সম্ভাবনা, যাতে বদলটা চোখে পড়ে
+    byId.fan.onQty = pick([1, 2, 3]);
+    byId.fan.hours = hoursBetween(7 + byId.fan.onQty * 2, 9 + byId.fan.onQty * 2);
+    byId.bulb.onQty = pick([3, 4, 5, 6]);
+    byId.bulb.hours = hoursBetween(3.5 + byId.bulb.onQty * 0.5, 4.5 + byId.bulb.onQty * 0.5);
+    // বাকিগুলো: [on হওয়ার সম্ভাবনা, on থাকলে আজকের ঘণ্টা, off থাকলে আজকের ঘণ্টা]
+    var rest = {
+      tv:     [0.55, [4, 7],    [1, 3.5]],
+      ac:     [0.30, [3, 5.5],  [0, 2.5]],
+      pump:   [0.15, [0.5, 1],  [0.5, 1]],
+      wash:   [0.20, [0.8, 1.2],[0, 1]],
+      cooker: [0.25, [1, 1.8],  [0.8, 1.5]],
+      laptop: [0.60, [5, 8],    [2, 5]]
+    };
+    Object.keys(rest).forEach(function(id){
+      var a = byId[id], r = rest[id];
+      a.onQty = chance(r[0]) ? 1 : 0;
+      var range = a.onQty ? r[1] : r[2];
+      a.hours = hoursBetween(range[0], range[1]);
+    });
+  }
+  // প্রতিবার যেন আগেরবারের চেয়ে স্পষ্ট বদল হয়: অন্তত ২টা জিনিসের
+  // on/off বা সংখ্যা বদলাতে হবে, নাহলে আবার random করা হয়।
+  function newScenario(){
+    var tries = 0;
+    while (true){
+      randomizeScenario();
+      tries++;
+      if (!lastOn || tries >= 25) break;
+      var diffs = 0;
+      APPS.forEach(function(a, i){ if (a.onQty !== lastOn[i]) diffs++; });
+      if (diffs >= 2) break;
+    }
+    lastOn = APPS.map(function(a){ return a.onQty; });
+  }
+  newScenario(); // page load/refresh-এই নতুন scenario
+  function bnNum(n){
+    return String(n).replace(/[0-9]/g, function(d){ return "০১২৩৪৫৬৭৮৯"[d]; });
+  }
+  function appDailyUnits(a){ return a.qty * a.w * a.hours / 1000; }
+  var list = document.getElementById("appList");
+  function renderApps(){
+  APPS.forEach(function(a){
+    var offQty = a.qty - a.onQty;
+    var partial = a.onQty > 0 && offQty > 0;
+    var countText, statusText;
+    if (a.qty === 1){
+      countText = "মোট ১টা · এখন " + (a.onQty ? "চলছে" : "বন্ধ");
+      statusText = a.onQty ? "এখন চলছে" : "এখন বন্ধ";
+    } else {
+      countText = "মোট " + bnNum(a.qty) + "টা · এখন " + bnNum(a.onQty) + "টা চলছে" +
+        (offQty ? " · " + bnNum(offQty) + "টা বন্ধ" : " · সবগুলো চলছে");
+      statusText = bnNum(a.onQty) + "/" + bnNum(a.qty) + "টা চলছে";
+    }
+    var metaHtml = 'প্রতিটা <span class="mono">' + a.w + ' W</span> · মোট <span class="mono">' +
+      (a.qty * a.w) + ' W</span> · এখন চলছে <span class="mono">' + (a.onQty * a.w) + ' W</span>';
+    if (!a._el){
+      // first build only — later live updates reuse this node so the icon
+      // animation keeps running and the on/off change can transition
+      var div = document.createElement("div");
+      div.className = "app";
+      div.setAttribute("data-app", a.id);
+      div.innerHTML =
+        '<div class="ico">' + ICONS[a.id] + '</div>' +
+        '<div class="info">' +
+          '<div class="app-head"><div><div class="name">' + a.name + ' · ' + a.bn + '</div>' +
+          '<div class="count"></div></div>' +
+          '<span class="status"></span></div>' +
+          '<div class="meta"></div>' +
+          '<div class="app-stats">' +
+            '<div class="st"><span>' + (a.qty > 1 ? "প্রতিটা আজ গড়ে চলেছে" : "আজ চলেছে") + '</span><b class="hrs"></b></div>' +
+            '<div class="st"><span>আজকের খরচ</span><b><span class="du"></span> unit</b></div>' +
+            '<div class="st"><span>আজকের খরচ টাকায়</span><b class="dtk">আনুমানিক ০ টাকা</b></div>' +
+          '</div>' +
+        '</div>';
+      a._el = div;
+      a._count = div.querySelector(".count");
+      a._status = div.querySelector(".status");
+      a._meta = div.querySelector(".meta");
+      a._hrs = div.querySelector(".hrs");
+      a._du = div.querySelector(".du");
+      a._dtk = div.querySelector(".dtk");
+      list.appendChild(div);
+    }
+    // keep any reveal/live-change classes already on the card
+    a._el.classList.toggle("on", a.onQty > 0);
+    a._el.classList.toggle("partial", partial);
+    a._count.textContent = countText;
+    a._status.innerHTML = '<span class="sdot"></span>' + statusText;
+    a._meta.innerHTML = metaHtml;
+    a._hrs.textContent = a.hours + " ঘণ্টা";
+  });
+  // বাড়ির মোট তালিকা — একই APPS হিসাব থেকেই, যাতে card-এর সঙ্গে সবসময় মেলে
+  var totalQty = APPS.reduce(function(s,a){ return s + a.qty; }, 0);
+  var totalOn = APPS.reduce(function(s,a){ return s + a.onQty; }, 0);
+  var byId2 = {};
+  APPS.forEach(function(a){ byId2[a.id] = a; });
+  document.getElementById("inventory").innerHTML =
+    "<b>এই demo বাড়িতে মোট " + bnNum(totalQty) + "টা জিনিস</b> — এখন " + bnNum(totalOn) +
+    "টা চলছে, " + bnNum(totalQty - totalOn) + "টা বন্ধ।" +
+    "<span><b>এখন চলছে:</b> ফ্যান " + bnNum(byId2.fan.onQty) + "টা · লাইট " + bnNum(byId2.bulb.onQty) +
+    "টা · ফ্রিজ · রাউটার" +
+    ["tv","ac","pump","wash","cooker","laptop"].filter(function(id){ return byId2[id].onQty; })
+      .map(function(id){ return " · " + byId2[id].bn; }).join("") + "।</span>" +
+    "<span>" + APPS.map(function(a){ return a.bn + " " + bnNum(a.qty) + "টা"; }).join(", ") + "।</span>" +
+    "<span>Demo scenario: page খোলা রাখলেই কিছুক্ষণ পরপর কোনটা চলছে নিজে নিজে বদলাবে, refresh করলেও নতুন অবস্থা আসবে — তবে রাউটার, ফ্রিজ আর কিছু লাইট সবসময় চলবে, যেমনটা আসল বাড়িতে হয়।</span>";
+  }
+  renderApps();
+
+  function liveWatts(){ return APPS.reduce(function(s,a){ return s + a.onQty * a.w; }, 0); }
+  function dailyUnits(){ return APPS.reduce(function(s,a){ return s + appDailyUnits(a); }, 0); }
+
+  // ---- bill (BERC residential slabs, June 2026) ----
+  var SLABS = [
+    {label:"0–75 unit",    upto:75,       rate:5.26},
+    {label:"76–200 unit",  upto:200,      rate:8.50},
+    {label:"201–300 unit", upto:300,      rate:9.10},
+    {label:"301–400 unit", upto:400,      rate:9.62},
+    {label:"401–600 unit", upto:600,      rate:15.01},
+    {label:"600+ unit",    upto:Infinity, rate:17.35}
+  ];
+  function bill(units, loadKw){
+    var rows = [], energy = 0;
+    if (units <= 50 && units > 0){
+      energy = units * 4.63;
+      rows.push({label:"Lifeline (≤50 unit)", units:units, rate:4.63, tk:energy});
+    } else {
+      var prev = 0;
+      SLABS.forEach(function(s){
+        var inSlab = Math.max(0, Math.min(units, s.upto) - prev);
+        if (inSlab > 0){
+          rows.push({label:s.label, units:inSlab, rate:s.rate, tk:inSlab * s.rate});
+          energy += inSlab * s.rate;
+        }
+        prev = s.upto;
+      });
+    }
+    var demand = 42 * loadKw, rent = 40;
+    var vat = (energy + demand + rent) * 0.05;
+    return {rows:rows, energy:energy, demand:demand, rent:rent, vat:vat,
+            total:energy + demand + rent + vat};
+  }
+  function fmtTk(n){ return "আনুমানিক " + bnNum(Math.round(n).toLocaleString("en-IN")) + " টাকা"; }
+  function fmtTkExact(n){ return bnNum(Math.round(n).toLocaleString("en-IN")) + " টাকা"; }
+  function fmtRate(n){ return bnNum(n.toFixed(2)) + " টাকা"; }
+
+  var LOAD_KW = 2; // sanctioned load assumption (সাধারণ বাসা)
+  var lastBillText = "";
+  function renderBill(){
+    // automatic: আজকের মোট খরচ থেকে মাসের হিসাব (৩০ দিন)
+    var today = dailyUnits();
+    var units = Math.round(today * 30);
+    var b = bill(units, LOAD_KW);
+    document.getElementById("billTodayUnits").textContent = today.toFixed(1) + " unit";
+    document.getElementById("billMonthUnits").textContent = units + " unit";
+    var html = b.rows.map(function(r){
+      return "<tr><td>" + r.label + "</td><td class='mono'>" + (+r.units.toFixed(1)) +
+        "</td><td class='mono'>" + fmtRate(r.rate) + "</td><td class='mono'>" + fmtTkExact(r.tk) + "</td></tr>";
+    }).join("");
+    html += "<tr class='dim'><td>Demand charge (" + LOAD_KW + " kW × ৪২ টাকা)</td><td></td><td></td><td class='mono'>" + fmtTkExact(b.demand) + "</td></tr>";
+    html += "<tr class='dim'><td>মিটার ভাড়া</td><td></td><td></td><td class='mono'>" + fmtTkExact(b.rent) + "</td></tr>";
+    html += "<tr class='dim'><td>VAT 5%</td><td></td><td></td><td class='mono'>" + fmtTkExact(b.vat) + "</td></tr>";
+    html += "<tr class='total'><td>মোট বিল</td><td class='mono'>" + units + " unit</td><td></td><td class='mono'>" + fmtTkExact(b.total) + "</td></tr>";
+    document.getElementById("billRows").innerHTML = html;
+    document.getElementById("billTotal").textContent = fmtTk(b.total);
+    document.getElementById("billPerUnit").textContent = units > 0
+      ? "গড়ে প্রতি ইউনিটে " + fmtTk(b.total / units) + " (সব চার্জ মিলিয়ে)" : "—";
+    lastBillText = "মাসের বিদ্যুৎ বিলের হিসাব (আজকের " + today.toFixed(1) + " unit গতিতে মাসে " + units + " unit)\n" +
+      b.rows.map(function(r){ return r.label + ": " + (+r.units.toFixed(1)) + " × " + fmtRate(r.rate) + " = " + fmtTkExact(r.tk); }).join("\n") +
+      "\nDemand charge: " + fmtTkExact(b.demand) + "\nমিটার ভাড়া: " + fmtTkExact(b.rent) +
+      "\nVAT 5%: " + fmtTkExact(b.vat) + "\nমোট বিল: " + fmtTk(b.total);
+    return b;
+  }
+  document.getElementById("copyBill").addEventListener("click", function(){
+    var msg = document.getElementById("copyMsg");
+    function done(){ msg.textContent = "কপি হয়েছে ✓"; setTimeout(function(){ msg.textContent=""; }, 2500); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(lastBillText).then(done, function(){ msg.textContent = "কপি করা যায়নি"; });
+    } else { msg.textContent = "কপি করা যায়নি"; }
+  });
+  // ---- hourly chart: bar height = গড় Watt ওই ঘণ্টায়; সবচেয়ে উঁচু bar-টাই
+  // আজকের সবচেয়ে বেশি খরচের ঘণ্টা, সেটা লালচে করে বাংলায় লিখে দেওয়া হয় ----
+  var barsEl = document.getElementById("bars"), labelsEl = document.getElementById("barLabels");
+  function daypart(h){ // সাধারণ মানুষের ভাষায় দিনের ভাগ
+    if (h < 6) return "রাত";
+    if (h < 12) return "সকাল";
+    if (h < 15) return "দুপুর";
+    if (h < 18) return "বিকাল";
+    if (h < 20) return "সন্ধ্যা";
+    return "রাত";
+  }
+  function hour12(h){ return bnNum(h % 12 === 0 ? 12 : h % 12); }
+  function hourRangeBn(h){ // যেমন: সন্ধ্যা ৭টা–৮টায়
+    return daypart(h) + " " + hour12(h) + "টা–" + hour12((h + 1) % 24) + "টায়";
+  }
+  for (var h = 0; h < 24; h++){
+    var bar = document.createElement("div"); bar.className = "bar"; barsEl.appendChild(bar);
+    var lab = document.createElement("span");
+    lab.textContent = (h % 3 === 0) ? hour12(h) + "টা" : "";
+    labelsEl.appendChild(lab);
+  }
+  // সকাল/দুপুর/বিকাল/সন্ধ্যা/রাতের পট্টি — প্রস্থ ঘণ্টার অনুপাতে
+  var daypartsEl = document.getElementById("dayparts");
+  [["রাত",6],["সকাল",6],["দুপুর",3],["বিকাল",3],["সন্ধ্যা",2],["রাত",4]].forEach(function(seg, i){
+    var dp = document.createElement("div");
+    dp.className = "dp" + (i % 2 ? " alt" : "");
+    dp.style.flex = seg[1] + " 1 0";
+    dp.innerHTML = "<span>" + seg[0] + "</span>";
+    daypartsEl.appendChild(dp);
+  });
+  function renderHourly(){
+    var hourly = [];
+    for (var h = 0; h < 24; h++){
+      var w = 0;
+      APPS.forEach(function(a){
+        if (a.hours === 0) return;
+        var span = a.win[1] - a.win[0];
+        var p = Math.min(1, a.hours / Math.max(span, 1));
+        if (h >= a.win[0] && h < a.win[1]) w += a.qty * a.w * p;
+      });
+      hourly.push(w);
+    }
+    var max = Math.max.apply(null, hourly.concat([1]));
+    var peakH = hourly.indexOf(Math.max.apply(null, hourly));
+    Array.prototype.forEach.call(barsEl.children, function(bar, i){
+      bar.style.height = Math.max(2, hourly[i] / max * 100) + "%";
+      bar.classList.toggle("peak", i === peakH);
+      bar.classList.toggle("peak-late", i === peakH && i >= 20);
+      bar.classList.toggle("peak-early", i === peakH && i <= 3);
+      bar.setAttribute("data-tip", hourRangeBn(i).replace(/টায়$/, "টা") +
+        " · গড়ে ~" + bnNum(Math.round(hourly[i]).toLocaleString("en-IN")) +
+        " Watt · ~" + bnNum((hourly[i] / 1000).toFixed(1)) + " unit" +
+        (i === peakH ? " · সবচেয়ে বেশি" : ""));
+      if (i === peakH) bar.setAttribute("aria-label",
+        "সবচেয়ে বেশি খরচের ঘণ্টা: " + hourRangeBn(i));
+      else bar.removeAttribute("aria-label");
+    });
+    document.getElementById("peakNote").innerHTML =
+      '<div class="peak-main">আজ সবচেয়ে বেশি খরচ হয়েছে ' + hourRangeBn(peakH) + '।</div>' +
+      '<div class="peak-sub">ওই এক ঘণ্টায় গড়ে প্রায় ' +
+      bnNum(Math.round(hourly[peakH]).toLocaleString("en-IN")) +
+      ' Watt চলেছে — মানে ওই ঘণ্টাতেই প্রায় ' + bnNum((hourly[peakH] / 1000).toFixed(1)) +
+      ' unit খরচ। <span class="tag">Demo data</span></div>';
+  }
+
+  // ---- history (demo, derived from current daily estimate) ----
+  var histDays = 7;
+  var WD_SHORT = ["রবি","সোম","মঙ্গল","বুধ","বৃহঃ","শুক্র","শনি"];
+  var WD_FULL = ["রবিবার","সোমবার","মঙ্গলবার","বুধবার","বৃহস্পতিবার","শুক্রবার","শনিবার"];
+  var MON = ["জানু","ফেব্রু","মার্চ","এপ্রি","মে","জুন","জুলা","আগ","সেপ্টে","অক্টো","নভে","ডিসে"];
+  function dayFactor(d, isToday){
+    if (isToday) return 1;
+    var seed = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+    var x = Math.sin(seed * 127.1) * 43758.5453;
+    var r = x - Math.floor(x);
+    var dow = d.getDay();
+    if (dow === 5 || dow === 6) return 1.08 + r * 0.22; // Fri/Sat: home more, a bit higher
+    return 0.80 + r * 0.28;
+  }
+  function historySeries(n){
+    var base = dailyUnits(), out = [], now = new Date();
+    for (var i = n - 1; i >= 0; i--){
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      out.push({date:d, units:base * dayFactor(d, i === 0), today:i === 0});
+    }
+    return out;
+  }
+  function dayLabel(item, isMax){
+    var d = item.date;
+    return (item.today ? "আজ, " : "") + WD_FULL[d.getDay()] + ", " + d.getDate() + " " +
+      MON[d.getMonth()] + " · " + item.units.toFixed(1) + " unit" + (isMax ? " · সর্বোচ্চ" : "");
+  }
+  function renderHistory(){
+    var s = historySeries(histDays);
+    var total = s.reduce(function(a, b){ return a + b.units; }, 0);
+    var avg = total / histDays;
+    var maxItem = s.reduce(function(a, b){ return b.units > a.units ? b : a; }, s[0]);
+    var taka = total > 0 ? bill(avg * 30, LOAD_KW).total / 30 * histDays : 0;
+    document.getElementById("histTotalCap").textContent = "গত " + histDays + " দিনে মোট";
+    document.getElementById("histTotal").textContent = total.toFixed(1) + " unit";
+    document.getElementById("histAvg").textContent = avg.toFixed(1) + " unit";
+    document.getElementById("histTaka").textContent = fmtTk(taka);
+    document.getElementById("histMax").textContent = total > 0
+      ? WD_SHORT[maxItem.date.getDay()] + " " + maxItem.date.getDate() + " " +
+        MON[maxItem.date.getMonth()] + " · " + maxItem.units.toFixed(1) + " unit"
+      : "—";
+    var bars = document.getElementById("histBars"),
+        labels = document.getElementById("histLabels"),
+        detail = document.getElementById("histDetail");
+    bars.innerHTML = ""; labels.innerHTML = "";
+    var maxU = Math.max(maxItem.units, 0.01);
+    s.forEach(function(item, idx){
+      var isMax = item === maxItem && item.units > 0;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "bar" + (item.today ? " today" : "") + (isMax ? " max" : "");
+      b.style.height = Math.max(2, item.units / maxU * 100) + "%";
+      b.style.animationDelay = Math.min(idx * 35, 350) + "ms";
+      var label = dayLabel(item, isMax);
+      b.setAttribute("data-tip", label);
+      b.setAttribute("aria-label", label);
+      b.addEventListener("click", function(){ detail.textContent = label; });
+      bars.appendChild(b);
+      var lab = document.createElement("span");
+      if (histDays === 7) lab.innerHTML = WD_SHORT[item.date.getDay()] + "<br>" + item.date.getDate();
+      else lab.textContent = (idx % 5 === 0 || item.today) ? item.date.getDate() : "";
+      labels.appendChild(lab);
+    });
+    detail.textContent = dayLabel(s[s.length - 1], s[s.length - 1] === maxItem && total > 0) +
+      " — আজকের মোট খরচ";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".hist-tab"), function(tab){
+    tab.addEventListener("click", function(){
+      histDays = parseInt(tab.getAttribute("data-days"), 10);
+      Array.prototype.forEach.call(document.querySelectorAll(".hist-tab"), function(t){
+        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      });
+      renderHistory();
+    });
+  });
+
+  // ---- live simulation ----
+  var history = [];
+  for (var hi = 0; hi < 40; hi++) history.push(Math.round(liveWatts() * (1 + (Math.random() - 0.5) * 0.06)));
+  var sessionWh = 0;
+  function refresh(){
+    var d = dailyUnits(), m = d * 30;
+    var b = bill(Math.round(m), LOAD_KW);
+    var avgRate = m > 0 ? b.total / m : 0; // মাসের বিলের গড় দাম/ইউনিট
+    APPS.forEach(function(a){
+      var u = appDailyUnits(a);
+      a._du.textContent = u.toFixed(2);
+      a._dtk.textContent = fmtTk(u * avgRate);
+    });
+    var onCount = APPS.reduce(function(s,a){ return s + a.onQty; }, 0);
+    document.getElementById("sumNow").textContent = bnNum(onCount) + "টা জিনিস · " + liveWatts() + " W";
+    document.getElementById("sumDay").textContent = d.toFixed(1) + " unit · " + fmtTk(b.total / 30);
+    var top = APPS.slice().sort(function(x,y){ return appDailyUnits(y) - appDailyUnits(x); })[0];
+    document.getElementById("sumTop").textContent = top.bn + " (" + appDailyUnits(top).toFixed(1) + " unit)";
+    document.getElementById("mMonth").innerHTML = Math.round(m) + " <small>unit</small>";
+    document.getElementById("mMonthTk").textContent = fmtTk(b.total);
+    // আজ vs গতকাল (গতকালের demo হিসাব history series থেকেই)
+    var y = historySeries(2)[0].units;
+    var yTk = bill(Math.round(y * 30), LOAD_KW).total / 30;
+    var tTk = b.total / 30;
+    document.getElementById("cmpToday").textContent = d.toFixed(1);
+    document.getElementById("cmpTodayTk").textContent = fmtTk(tTk);
+    document.getElementById("cmpYday").textContent = y.toFixed(1);
+    document.getElementById("cmpYdayTk").textContent = fmtTk(yTk);
+    var diff = d - y, pct = y > 0 ? Math.abs(diff) / y * 100 : 0;
+    var diffEl = document.getElementById("cmpDiff");
+    if (Math.abs(diff) < 0.05){
+      diffEl.textContent = "প্রায় একই";
+      diffEl.className = "big";
+      document.getElementById("cmpDiffTk").textContent = "গতকালের মতোই খরচ হচ্ছে";
+    } else {
+      var more = diff > 0;
+      diffEl.innerHTML = (more ? "▲ " : "▼ ") + Math.abs(diff).toFixed(1) +
+        " <small>unit " + (more ? "বেশি" : "কম") + " (" + pct.toFixed(0) + "%)</small>";
+      diffEl.className = "big " + (more ? "up" : "down");
+      document.getElementById("cmpDiffTk").textContent =
+        "টাকায় " + fmtTk(Math.abs(tTk - yTk)) + (more ? " বেশি" : " কম");
+    }
+    renderHourly();
+    renderHistory();
+    tick(true);
+  }
+  // ---- smooth live Watt count + gauge (arc and tip dot move together) ----
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var powerEl = document.getElementById("powerNow");
+  var displayedPower = 0, powerRaf = null;
+  // one geometry for arc, ticks, needle and tip dot: centre (150,138), r=110,
+  // 0 W at the left end, 4500 W at the right end, straight up at 2250 W
+  var G_CX = 150, G_CY = 138, G_R = 110, G_MAX = 4500, G_ARC = Math.PI * G_R;
+  (function buildTicks(){
+    var g = document.getElementById("gaugeTicks"), ns = "http://www.w3.org/2000/svg";
+    for (var w = 0; w <= G_MAX; w += 500){
+      var ang = Math.PI * (1 - w / G_MAX);
+      var major = w % 1500 === 0, r1 = major ? 86 : 92, r2 = 98;
+      var line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", (G_CX + r1 * Math.cos(ang)).toFixed(1));
+      line.setAttribute("y1", (G_CY - r1 * Math.sin(ang)).toFixed(1));
+      line.setAttribute("x2", (G_CX + r2 * Math.cos(ang)).toFixed(1));
+      line.setAttribute("y2", (G_CY - r2 * Math.sin(ang)).toFixed(1));
+      line.setAttribute("stroke-width", major ? 3 : 2);
+      line.setAttribute("opacity", major ? .75 : .45);
+      g.appendChild(line);
+    }
+  })();
+  function updateGauge(val){
+    var frac = Math.max(0, Math.min(1, val / G_MAX));
+    document.getElementById("gaugeArc").style.strokeDashoffset = G_ARC * (1 - frac);
+    var ang = Math.PI * (1 - frac), cos = Math.cos(ang), sin = Math.sin(ang);
+    var dot = document.getElementById("gaugeDot");
+    dot.setAttribute("cx", (G_CX + G_R * cos).toFixed(1));
+    dot.setAttribute("cy", (G_CY - G_R * sin).toFixed(1));
+    var needle = document.getElementById("gaugeNeedle");
+    needle.setAttribute("x1", (G_CX - 16 * cos).toFixed(1));
+    needle.setAttribute("y1", (G_CY + 16 * sin).toFixed(1));
+    needle.setAttribute("x2", (G_CX + 92 * cos).toFixed(1));
+    needle.setAttribute("y2", (G_CY - 92 * sin).toFixed(1));
+  }
+  function animatePower(target, duration){
+    if (powerRaf) cancelAnimationFrame(powerRaf);
+    if (reduceMotion || !duration){
+      displayedPower = target;
+      powerEl.textContent = target.toLocaleString("en-IN");
+      updateGauge(target);
+      return;
+    }
+    var from = displayedPower, start = null;
+    function frame(ts){
+      if (!start) start = ts;
+      var t = Math.min(1, (ts - start) / duration);
+      var eased = 1 - Math.pow(1 - t, 3);
+      var val = from + (target - from) * eased;
+      displayedPower = val;
+      powerEl.textContent = Math.round(val).toLocaleString("en-IN");
+      updateGauge(val);
+      if (t < 1) powerRaf = requestAnimationFrame(frame);
+      else { displayedPower = target; powerRaf = null; }
+    }
+    powerRaf = requestAnimationFrame(frame);
+  }
+  function tick(immediate, duration){
+    var base = liveWatts();
+    var jitter = base === 0 ? 0 : 1 + (Math.random() - 0.5) * 0.06;
+    var p = Math.round(base * jitter);
+    var volt = 226 + Math.random() * 8;
+    var pf = base === 0 ? 0 : 0.92 + Math.random() * 0.06;
+    var amp = pf > 0 ? p / (volt * pf) : 0;
+    animatePower(p, immediate ? 0 : (duration || 650));
+    document.getElementById("mVolt").innerHTML = volt.toFixed(0) + " <small>V</small>";
+    document.getElementById("mAmp").innerHTML = amp.toFixed(2) + " <small>A</small>";
+    document.getElementById("mPf").textContent = pf ? pf.toFixed(2) : "—";
+    document.getElementById("mHz").innerHTML = (49.9 + Math.random() * 0.2).toFixed(1) + " <small>Hz</small>";
+    history.push(p);
+    if (history.length > 40) history.shift();
+    var max = Math.max.apply(null, history.concat([100]));
+    var pts = history.map(function(v, i){
+      return (i / 39 * 300).toFixed(1) + "," + (52 - v / max * 46).toFixed(1);
+    }).join(" ");
+    document.getElementById("sparkLine").setAttribute("points", pts);
+    document.getElementById("sparkFill").setAttribute("points", "0,56 " + pts + " 300,56");
+  }
+  refresh();
+  renderBill();
+  setInterval(tick, 1500);
+
+  // ---- live demo: while the dashboard stays open, one appliance turns
+  // on/off every 8-15s (first change ~8s in, so nobody has to stare at
+  // the page to catch one). Router and fridge never switch; fans
+  // stay 1-3 and lights 3-6, like the refresh scenario. No buttons. ----
+  var liveTimer = null, lastChangedId = null;
+  var HEAVY = {ac:1, pump:1, wash:1, cooker:1};
+  function liveSwitch(){
+    var heavyOn = APPS.filter(function(a){ return HEAVY[a.id] && a.onQty > 0; }).length;
+    var pool = APPS.filter(function(a){
+      if (a.id === "router" || a.id === "fridge") return false;
+      if (a.id === lastChangedId) return false;
+      // don't pile on a third heavy load at once
+      if (HEAVY[a.id] && a.onQty === 0 && heavyOn >= 2) return false;
+      return true;
+    });
+    var a = pick(pool), msg;
+    if (a.id === "fan" || a.id === "bulb"){
+      var min = a.id === "fan" ? 1 : 3, max = a.qty;
+      var up = a.onQty <= min ? true : a.onQty >= max ? false : chance(0.5);
+      a.onQty += up ? 1 : -1;
+      msg = "এইমাত্র " + (up ? "আরেকটা " : "একটা ") + a.bn + (up ? " চালু হলো" : " বন্ধ হলো") +
+        " — এখন " + bnNum(a.onQty) + "টা চলছে";
+    } else {
+      a.onQty = a.onQty ? 0 : 1;
+      msg = "এইমাত্র " + a.bn + (a.onQty ? " চালু হলো" : " বন্ধ হলো");
+    }
+    lastChangedId = a.id;
+    renderApps(); // card, count, status and the inventory totals
+    var onCount = APPS.reduce(function(s,x){ return s + x.onQty; }, 0);
+    document.getElementById("sumNow").textContent =
+      bnNum(onCount) + "টা জিনিস · " + liveWatts() + " W";
+    // today's units/bill are accumulated totals — they don't jump when a
+    // switch flips; the live Watt dial eases to the new load instead
+    tick(false, 950);
+    if (a._el){
+      a._el.classList.remove("live-change");
+      void a._el.offsetWidth;
+      a._el.classList.add("live-change");
+    }
+    var ev = document.getElementById("liveEvent");
+    ev.textContent = msg + " (demo)";
+    ev.classList.remove("pop");
+    void ev.offsetWidth;
+    ev.classList.add("pop");
+    scheduleLive(false);
+  }
+  function scheduleLive(first){
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(liveSwitch,
+      first ? 7500 + Math.random() * 1500 : 8000 + Math.random() * 7000);
+  }
+  function stopLive(){ clearTimeout(liveTimer); liveTimer = null; }
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) stopLive();
+    else if (!document.getElementById("dashboard").hidden) scheduleLive(false);
+  });
+
+  // ---- gentle card fade-in on scroll ----
+  var revealEls = document.querySelectorAll(".card,.metric,.app,.cmp");
+  var revealIO = null;
+  if ("IntersectionObserver" in window && !reduceMotion){
+    revealIO = new IntersectionObserver(function(entries){
+      var shown = 0;
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          e.target.style.transitionDelay = Math.min(shown * 60, 240) + "ms";
+          shown++;
+          e.target.classList.add("in");
+          revealIO.unobserve(e.target);
+        }
+      });
+    }, {threshold: 0.12, rootMargin: "0px 0px -4% 0px"});
+    Array.prototype.forEach.call(revealEls, function(el){
+      el.classList.add("reveal");
+      revealIO.observe(el);
+    });
+  }
+  // login -> dashboard: bars grow, Watt counts up from zero like a meter waking
+  window.__dashEnter = function(){
+    document.getElementById("histBars").classList.add("bars-in");
+    displayedPower = 0;
+    powerEl.textContent = "0";
+    updateGauge(0);
+    tick(false, 850);
+    scheduleLive(true);
+  };
+  window.__dashExit = function(){
+    stopLive();
+    document.getElementById("histBars").classList.remove("bars-in");
+    if (revealIO){
+      Array.prototype.forEach.call(revealEls, function(el){
+        el.classList.remove("in");
+        el.style.transitionDelay = "";
+        revealIO.observe(el);
+      });
+    }
+  };
+})();
+</script>
+</body>
+</html>
