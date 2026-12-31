@@ -15,6 +15,30 @@ The PZEM-004T measures the AC line and gives voltage, current, power, energy, fr
 
 On the low-voltage side, the PZEM TX/RX connect to the ESP32 UART pins (GPIO16/GPIO17 in the sketch), and the OLED connects over I2C.
 
+## Circuit diagram
+
+```mermaid
+flowchart LR
+    AC["AC mains"] --> PZEM["PZEM-004T<br/>CT clamp on live wire"]
+    PZEM -->|"UART: TX to GPIO16, RX from GPIO17"| ESP["ESP32"]
+    ESP -->|"Wi-Fi"| WEB["Web dashboard"]
+    ESP -.-> OLED["OLED (planned, not in code yet)"]
+```
+
+### Wiring
+
+| From | To | Notes |
+| --- | --- | --- |
+| AC mains (live wire) | PZEM-004T CT clamp | Clamp around the live wire only |
+| PZEM-004T TX | ESP32 GPIO16 | UART receive on the ESP32 |
+| PZEM-004T RX | ESP32 GPIO17 | UART transmit from the ESP32 |
+| PZEM-004T 5V | ESP32 5V | Low-voltage supply |
+| PZEM-004T GND | ESP32 GND | Common ground |
+
+The OLED display is planned, but it is not in `main.ino` yet, so it is not included in the wiring table above.
+
+> **Safety warning:** Mains voltage can kill. This diagram is an illustration only, not a wiring guide. Do not wire the mains side unless you are trained and supervised by someone experienced. Use a proper enclosure and a fuse, and keep the mains side isolated from the low-voltage side.
+
 ## Safety
 
 The PZEM-004T connects to mains voltage, which can kill. The wiring here is only an illustration. Do not build or wire this unless you know what you are doing, and get it checked by someone experienced.
